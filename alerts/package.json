@@ -1,0 +1,16 @@
+{
+  "name": "wings-86-list-alerts",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "web-push": "^4.0.0"
+  },
+  "description": "Sends the manager a push summary of new Low/Out items. Run by .github/workflows/manager-alerts.yml.",
+  "scripts": {
+    "send": "node send-alerts.js"
+  }
+}

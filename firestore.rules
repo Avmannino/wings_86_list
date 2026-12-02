@@ -10,10 +10,15 @@ service cloud.firestore {
 
       allow read: if true;
 
+      // `label` is the readable item name used in the manager's alerts.
       allow create, update: if request.resource.data.keys().hasOnly([
           'status',
+          'label',
           'updatedAt'
         ])
+        && (!('label' in request.resource.data)
+          || (request.resource.data.label is string
+            && request.resource.data.label.size() <= 120))
         && request.resource.data.keys().hasAll([
           'status',
           'updatedAt'
@@ -26,5 +31,52 @@ service cloud.firestore {
 
       allow delete: if true;
     }
+
+    // Items staff add under "Misc." that aren't on the fixed list.
+    match /wings86CustomItems/{itemId} {
+
+      allow read: if true;
+
+      allow create: if request.resource.data.keys().hasOnly([
+          'label',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.label is string
+        && request.resource.data.label.size() > 0
+        && request.resource.data.label.size() <= 80
+        && request.resource.data.status in ['low', 'out']
+        && request.resource.data.createdAt == request.time;
+
+      // Only the status can change after an item is added.
+      allow update: if request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (request.resource.data.status == null
+          || request.resource.data.status in ['low', 'out'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if true;
+    }
+
+    // Devices that turned on manager alerts. Write-only from the app:
+    // nobody can list or read them; only the alert job (admin key) can.
+    match /wings86PushSubscriptions/{subId} {
+
+      allow read: if false;
+
+      allow create, update: if request.resource.data.keys().hasOnly([
+          'subscription',
+          'createdAt'
+        ])
+        && request.resource.data.subscription is map
+        && request.resource.data.subscription.endpoint is string
+        && request.resource.data.subscription.endpoint.matches('https://.+')
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if true;
+    }
+
+    // wings86Meta (alert bookkeeping) has no rule, so only the
+    // alert job can use it.
   }
 }

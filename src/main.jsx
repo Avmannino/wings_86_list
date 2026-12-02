@@ -4,6 +4,13 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './App.css';
 
+// Service worker: makes the site installable and receives manager alerts.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`)
+    .catch(() => {});
+}
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

@@ -305,7 +305,7 @@ export const INVENTORY = [
         id: 'supplies-general',
         title: null,
         items: [
-          { id: 'paper-goods', label: 'Paper Goods', note: 'cups, plates, bowls, towels', icon: '🍽️' },
+          { id: 'paper-goods', label: 'Paper Goods', icon: '🍽️' },
           { id: 'napkins', label: 'Napkins', icon: '🧻' },
           group('cups', 'Cups', [
             { id: 'cups-smoothie', label: 'Smoothie Cups', icon: '🥤' },
@@ -341,14 +341,11 @@ export const INVENTORY = [
   {
     id: 'misc',
     title: 'Misc.',
-    variantWord: 'types',
-    icon: '🏷️',
-    items: [
-      { id: 'skate-rental-tags', label: 'Skate Rental Tags', icon: '🏷️' },
-      { id: 'raffle-tickets', label: 'Raffle Tickets', icon: '🎟️' },
-      { id: 'markers', label: 'Markers', note: 'Sharpies', icon: '🖊️' },
-      { id: 'tape', label: 'Tape', icon: '🩹' },
-    ],
+    icon: '📝',
+    // No fixed items: staff add their own from the page. Added items are
+    // shared through the `wings86CustomItems` Firestore collection.
+    custom: true,
+    items: [],
   },
 ];
 

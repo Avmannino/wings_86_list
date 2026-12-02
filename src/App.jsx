@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Ban,
+  Bell,
+  BellOff,
   Check,
   ChevronDown,
   Cloud,
   CupSoda,
   GlassWater,
   Layers,
+  ListPlus,
   RotateCcw,
   Sandwich,
   Search,
@@ -19,21 +22,61 @@ import {
 } from 'lucide-react';
 
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
   onSnapshot,
   serverTimestamp,
   setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 
 import wingsLogo from './assets/wings-logo-badge.png';
 import { ALL_ITEMS, INVENTORY } from './data/inventory';
 import { db, firebaseConfigured } from './lib/firebase';
+import {
+  disableAlerts,
+  enableAlerts,
+  getAlertState,
+  shouldOfferAlerts,
+} from './lib/push';
+
+// Readable name for each checkable item, saved with its status so the
+// manager's alert can say "Gatorade – Blue" instead of an ID.
+const ITEM_LABELS = Object.fromEntries(
+  ALL_ITEMS.map((item) => [item.id, item.fullLabel || item.label])
+);
 
 const STORAGE_KEY = 'wings-86-list-statuses-v1';
 const COLLECTION_NAME = 'wings86Statuses';
+
+// Items staff add under Misc. (not part of the fixed inventory).
+const CUSTOM_KEY = 'wings-86-list-custom-items-v1';
+const CUSTOM_COLLECTION = 'wings86CustomItems';
+const CUSTOM_MAX_LENGTH = 80;
+
+function readLocalCustomItems() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]');
+
+    return Array.isArray(raw)
+      ? raw.filter((item) => item && typeof item.label === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// Names already on the fixed list, to stop duplicates being added.
+const KNOWN_LABELS = new Set(
+  ALL_ITEMS.flatMap((item) =>
+    [item.label, item.fullLabel]
+      .filter(Boolean)
+      .map((label) => label.toLowerCase())
+  )
+);
 
 const COLLAPSED_KEY = 'wings-86-list-collapsed-categories-v1';
 
@@ -68,7 +111,7 @@ const categoryIcons = {
   food: Sandwich,
   smoothies: GlassWater,
   supplies: Layers,
-  misc: Tag,
+  misc: ListPlus,
 };
 
 // Read locally saved statuses when Firebase is not connected.
@@ -143,8 +186,176 @@ function StatusChoice({ type, selected, item, disabled, onChoose }) {
   );
 }
 
+// Form for adding an item that isn't on the fixed list.
+function AddItemForm({ onAdd, disabled }) {
+  const [text, setText] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const empty = !text.trim();
+
+  async function submit(status) {
+    if (empty || busy) return;
+
+    setBusy(true);
+    const result = await onAdd(text, status);
+    setBusy(false);
+
+    if (result.ok) {
+      setText('');
+      setMessage('');
+    } else {
+      setMessage(result.message || '');
+    }
+  }
+
+  return (
+    <form
+      className="add-item"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit('low');
+      }}
+    >
+      <label className="add-item-label" htmlFor="add-item-input">
+        Need something that isn’t on the list?
+      </label>
+
+      <div className="add-item-row">
+        <input
+          id="add-item-input"
+          className="add-item-input"
+          type="text"
+          autoComplete="off"
+          maxLength={CUSTOM_MAX_LENGTH}
+          placeholder="Type an item, e.g. Zip ties"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setMessage('');
+          }}
+        />
+
+        <div className="add-item-actions">
+          <button
+            type="submit"
+            className="add-button add-low"
+            disabled={empty || busy || disabled}
+          >
+            <TriangleAlert size={15} />
+            Add as Low
+          </button>
+
+          <button
+            type="button"
+            className="add-button add-out"
+            disabled={empty || busy || disabled}
+            onClick={() => submit('out')}
+          >
+            <Ban size={15} />
+            Add as Out
+          </button>
+        </div>
+      </div>
+
+      {message && (
+        <p className="add-item-message" role="status">
+          {message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+// Manager's on/off switch for push alerts (shown in the installed phone app).
+function ManagerAlerts() {
+  const [state, setState] = useState('checking');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    getAlertState()
+      .then(setState)
+      .catch(() => setState('unsupported'));
+  }, []);
+
+  // Hide the message after a few seconds.
+  useEffect(() => {
+    if (!message) return undefined;
+    const timer = setTimeout(() => setMessage(''), 7000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  async function toggle() {
+    if (state === 'needs-install') {
+      setMessage(
+        'On iPhone, tap Share → Add to Home Screen, then open 86 List from your home screen to turn on alerts.'
+      );
+      return;
+    }
+
+    if (state === 'unsupported') {
+      setMessage('This browser can’t receive notifications.');
+      return;
+    }
+
+    if (state === 'denied') {
+      setMessage(
+        'Notifications are blocked. Turn them on in Settings → Notifications → 86 List.'
+      );
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      if (state === 'on') {
+        await disableAlerts();
+        setState('off');
+        setMessage('Alerts are off on this device.');
+      } else {
+        await enableAlerts();
+        setState('on');
+        setMessage(
+          'Alerts are on. You’ll get a summary when items are marked low or out.'
+        );
+      }
+    } catch (error) {
+      setMessage(error.message || 'Could not change alerts. Try again.');
+      setState(await getAlertState().catch(() => 'unsupported'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const on = state === 'on';
+
+  return (
+    <div className="alerts">
+      <button
+        type="button"
+        className={`alerts-button ${on ? 'alerts-on' : ''}`}
+        aria-pressed={on}
+        disabled={busy || state === 'checking'}
+        onClick={toggle}
+      >
+        {on ? <Bell size={16} /> : <BellOff size={16} />}
+        <span>
+          {busy ? 'Working…' : on ? 'Alerts on' : 'Alerts off'}
+        </span>
+      </button>
+
+      {message && (
+        <p className="alerts-message" role="status">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Confirmation popup for resetting every item.
-function ConfirmReset({ count, busy, onConfirm, onCancel }) {
+function ConfirmReset({ count, customCount, busy, onConfirm, onCancel }) {
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !busy) {
@@ -187,6 +398,15 @@ function ConfirmReset({ count, busy, onConfirm, onCancel }) {
             all {count} marked {count === 1 ? 'item' : 'items'}
           </strong>
           , including items hidden by your current search or filter.
+          {customCount > 0 && (
+            <>
+              {' '}It will also remove{' '}
+              <strong>
+                {customCount} added {customCount === 1 ? 'item' : 'items'}
+              </strong>{' '}
+              under Misc.
+            </>
+          )}
           {firebaseConfigured
             ? ' The reset will appear on every connected computer.'
             : ' This reset affects this browser only.'}
@@ -261,6 +481,70 @@ export default function App() {
   }
   const [showReset, setShowReset] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [customItems, setCustomItems] = useState(() =>
+    firebaseConfigured ? [] : readLocalCustomItems()
+  );
+
+  // Listen for items added under Misc.
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      const onStorage = (event) => {
+        if (event.key === CUSTOM_KEY) {
+          setCustomItems(readLocalCustomItems());
+        }
+      };
+
+      window.addEventListener('storage', onStorage);
+
+      return () => {
+        window.removeEventListener('storage', onStorage);
+      };
+    }
+
+    return onSnapshot(
+      collection(db, CUSTOM_COLLECTION),
+      (snapshot) => {
+        const next = [];
+
+        snapshot.forEach((document) => {
+          const data = document.data();
+
+          if (typeof data.label !== 'string') return;
+
+          next.push({
+            id: document.id,
+            label: data.label,
+            status:
+              data.status === 'low' || data.status === 'out'
+                ? data.status
+                : null,
+            createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
+          });
+        });
+
+        next.sort((a, b) => a.createdAt - b.createdAt);
+        setCustomItems(next);
+      },
+      (error) => {
+        setSyncError(
+          error.code === 'permission-denied'
+            ? 'Access denied for added items. Update your Firestore Security Rules.'
+            : 'Could not load added items. Check your connection.'
+        );
+      }
+    );
+  }, []);
+
+  // Save browser-only added items in local preview mode.
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      try {
+        localStorage.setItem(CUSTOM_KEY, JSON.stringify(customItems));
+      } catch {
+        // Storage unavailable — ignore.
+      }
+    }
+  }, [customItems]);
 
   // Listen for stock updates.
   useEffect(() => {
@@ -320,16 +604,19 @@ export default function App() {
   const counts = useMemo(() => {
     const data = { low: 0, out: 0 };
 
-    for (const item of ALL_ITEMS) {
-      const status = statuses[item.id];
+    const all = [
+      ...ALL_ITEMS.map((item) => statuses[item.id]),
+      ...customItems.map((item) => item.status),
+    ];
 
+    for (const status of all) {
       if (status === 'low' || status === 'out') {
         data[status]++;
       }
     }
 
     return data;
-  }, [statuses]);
+  }, [statuses, customItems]);
 
   // Search and filter inventory (flavors are matched individually).
   const visibleCategories = useMemo(() => {
@@ -358,6 +645,17 @@ export default function App() {
     return INVENTORY.map((category) => {
       const categoryMatch = !query || has(category.title);
 
+      // Misc.: the added items, filtered like everything else.
+      if (category.custom) {
+        const items = customItems.filter(
+          (item) =>
+            (categoryMatch || has(item.label)) &&
+            (filter === 'all' || item.status === filter)
+        );
+
+        return { ...category, sections: [], items };
+      }
+
       const sections = category.sections
         .map((section) => ({
           ...section,
@@ -373,8 +671,18 @@ export default function App() {
         sections,
         items: sections.flatMap((section) => section.items),
       };
-    }).filter((category) => category.items.length > 0);
-  }, [search, filter, statuses]);
+    }).filter(
+      (category) =>
+        category.items.length > 0 ||
+        // Keep the add form reachable unless a Low / Out filter is on.
+        (category.custom && filter === 'all')
+    );
+  }, [search, filter, statuses, customItems]);
+
+  // True when a search finds nothing on the fixed list.
+  const noListMatches =
+    Boolean(search.trim()) &&
+    !visibleCategories.some((category) => !category.custom);
 
   // Split cards into two balanced columns so opening a dropdown
   // never moves cards from one column to the other.
@@ -508,9 +816,11 @@ export default function App() {
     const CategoryIcon = categoryIcons[category.id] || Tag;
     const open = forceOpen || !collapsedCategories.has(category.id);
     const panelId = `category-panel-${category.id}`;
-    const allItems = CATEGORY_ITEMS[category.id];
-    const low = allItems.filter((i) => statuses[i.id] === 'low').length;
-    const out = allItems.filter((i) => statuses[i.id] === 'out').length;
+    const allStatuses = category.custom
+      ? customItems.map((item) => item.status)
+      : CATEGORY_ITEMS[category.id].map((item) => statuses[item.id]);
+    const low = allStatuses.filter((s) => s === 'low').length;
+    const out = allStatuses.filter((s) => s === 'out').length;
 
     return (
       <section
@@ -547,6 +857,18 @@ export default function App() {
 
         <div className="collapse-panel" id={panelId} inert={!open}>
           <div className="collapse-panel-inner">
+            {category.custom && (
+              <>
+                {category.items.length > 0 && (
+                  <ul className="item-list">
+                    {category.items.map(renderCustomRow)}
+                  </ul>
+                )}
+
+                <AddItemForm onAdd={addCustomItem} disabled={resetting} />
+              </>
+            )}
+
             {category.sections.map((section) => (
               <div className="category-section" key={section.id}>
                 {section.title && (
@@ -571,7 +893,177 @@ export default function App() {
     );
   }
 
-  const markedCount = Object.keys(statuses).length;
+  const markedCount = counts.low + counts.out;
+
+  // An added item: same Low / Out toggles, plus a remove button.
+  function renderCustomRow(item) {
+    const disabled = pending.has(`custom:${item.id}`) || resetting;
+
+    return (
+      <li
+        className={`item-row custom-row ${
+          item.status ? `item-row-${item.status}` : ''
+        }`}
+        key={item.id}
+      >
+        <span className="item-icon" aria-hidden="true">
+          📝
+        </span>
+
+        <div className="item-name">
+          <strong>{item.label}</strong>
+          <span>Added item</span>
+        </div>
+
+        <div className="choices">
+          <StatusChoice
+            item={item}
+            type="low"
+            selected={item.status === 'low'}
+            disabled={disabled}
+            onChoose={toggleCustomStatus}
+          />
+
+          <StatusChoice
+            item={item}
+            type="out"
+            selected={item.status === 'out'}
+            disabled={disabled}
+            onChoose={toggleCustomStatus}
+          />
+
+          <button
+            type="button"
+            className="remove-button"
+            aria-label={`Remove ${item.label}`}
+            title="Remove"
+            disabled={disabled}
+            onClick={() => removeCustomItem(item.id)}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </li>
+    );
+  }
+
+  // Run a Firestore write for an added item, tracking it as pending.
+  async function withCustomPending(id, work, errorMessage) {
+    const key = `custom:${id}`;
+
+    if (pending.has(key)) return;
+
+    setPending((previous) => new Set(previous).add(key));
+    setSyncError('');
+
+    try {
+      await work();
+    } catch {
+      setSyncError(errorMessage);
+    } finally {
+      setPending((previous) => {
+        const next = new Set(previous);
+        next.delete(key);
+        return next;
+      });
+    }
+  }
+
+  async function addCustomItem(rawLabel, status) {
+    const label = rawLabel.trim().replace(/\s+/g, ' ');
+
+    if (!label) return { ok: false };
+
+    if (KNOWN_LABELS.has(label.toLowerCase())) {
+      return {
+        ok: false,
+        message: `“${label}” is already on the list. Search for it above.`,
+      };
+    }
+
+    // Typing an existing added item again just updates its status.
+    const existing = customItems.find(
+      (item) => item.label.toLowerCase() === label.toLowerCase()
+    );
+
+    if (existing) {
+      if (existing.status !== status) {
+        await toggleCustomStatus(existing.id, status);
+      }
+      return { ok: true };
+    }
+
+    if (!firebaseConfigured) {
+      setCustomItems((previous) => [
+        ...previous,
+        {
+          id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          label,
+          status,
+          createdAt: Date.now(),
+        },
+      ]);
+      return { ok: true };
+    }
+
+    try {
+      setSyncError('');
+      await addDoc(collection(db, CUSTOM_COLLECTION), {
+        label,
+        status,
+        createdAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        message: 'Could not add that item. Try again or check your connection.',
+      };
+    }
+  }
+
+  async function toggleCustomStatus(id, choice) {
+    const item = customItems.find((entry) => entry.id === id);
+    if (!item || resetting) return;
+
+    const newStatus = item.status === choice ? null : choice;
+
+    if (!firebaseConfigured) {
+      setCustomItems((previous) =>
+        previous.map((entry) =>
+          entry.id === id ? { ...entry, status: newStatus } : entry
+        )
+      );
+      return;
+    }
+
+    await withCustomPending(
+      id,
+      () =>
+        updateDoc(doc(db, CUSTOM_COLLECTION, id), {
+          status: newStatus,
+          updatedAt: serverTimestamp(),
+        }),
+      'Could not update that item. Try again or check your connection.'
+    );
+  }
+
+  async function removeCustomItem(id) {
+    if (resetting) return;
+
+    if (!firebaseConfigured) {
+      setCustomItems((previous) =>
+        previous.filter((entry) => entry.id !== id)
+      );
+      return;
+    }
+
+    await withCustomPending(
+      id,
+      () => deleteDoc(doc(db, CUSTOM_COLLECTION, id)),
+      'Could not remove that item. Try again or check your connection.'
+    );
+  }
 
   function toggleFilter(type) {
     setFilter((current) => (current === type ? 'all' : type));
@@ -617,6 +1109,7 @@ export default function App() {
       if (newStatus) {
         await setDoc(ref, {
           status: newStatus,
+          label: ITEM_LABELS[itemId] || itemId,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -642,20 +1135,24 @@ export default function App() {
 
     try {
       if (firebaseConfigured) {
-        const ids = Object.keys(statuses);
+        // Every status doc (including any left from removed items)
+        // plus every added item under Misc.
+        const refs = [
+          ...Object.keys(statuses).map((id) => doc(db, COLLECTION_NAME, id)),
+          ...customItems.map((item) => doc(db, CUSTOM_COLLECTION, item.id)),
+        ];
 
         // Delete in small Firestore batches.
-        for (let i = 0; i < ids.length; i += 400) {
+        for (let i = 0; i < refs.length; i += 400) {
           const batch = writeBatch(db);
 
-          ids.slice(i, i + 400).forEach((id) => {
-            batch.delete(doc(db, COLLECTION_NAME, id));
-          });
+          refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
 
           await batch.commit();
         }
       } else {
         setStatuses({});
+        setCustomItems([]);
       }
     } catch {
       setSyncError('The reset did not fully complete. Please try again.');
@@ -681,30 +1178,34 @@ export default function App() {
 
             <div className="brand-text">
               <strong>
-                THE 86 LIST<span className="title-period">.</span>
+                THE 86 LIST<span className="title-period"></span>
               </strong>
               <span>WINGS ARENA · FRONT DESK</span>
             </div>
           </div>
 
-          <div
-            className={`connection-badge ${
-              firebaseConfigured
-                ? ready
-                  ? 'connection-live'
-                  : 'connection-wait'
-                : 'connection-local'
-            }`}
-          >
-            {firebaseConfigured ? <Cloud size={15} /> : <WifiOff size={15} />}
+          <div className="topbar-right">
+            {shouldOfferAlerts() && <ManagerAlerts />}
 
-            <span>
-              {firebaseConfigured
-                ? ready
-                  ? 'Live sync'
-                  : 'Connecting…'
-                : 'Local preview'}
-            </span>
+            <div
+              className={`connection-badge ${
+                firebaseConfigured
+                  ? ready
+                    ? 'connection-live'
+                    : 'connection-wait'
+                  : 'connection-local'
+              }`}
+            >
+              {firebaseConfigured ? <Cloud size={15} /> : <WifiOff size={15} />}
+
+              <span>
+                {firebaseConfigured
+                  ? ready
+                    ? 'Live sync'
+                    : 'Connecting…'
+                  : 'Local preview'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -788,7 +1289,11 @@ export default function App() {
           <button
             type="button"
             className="reset-button"
-            disabled={markedCount === 0 || !ready || resetting}
+            disabled={
+              (markedCount === 0 && customItems.length === 0) ||
+              !ready ||
+              resetting
+            }
             onClick={() => setShowReset(true)}
           >
             <RotateCcw size={17} />
@@ -824,15 +1329,27 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div className="categories-grid">
-            {columns.map((column, i) => (
-              <div className="category-column" key={i}>
-                {column.map(({ category, index }) =>
-                  renderCategory(category, index)
-                )}
-              </div>
-            ))}
-          </div>
+          <>
+            {noListMatches && (
+              <p className="search-miss" role="status">
+                <Search size={16} />
+                <span>
+                  Nothing on the list matches “{search.trim()}”. You can add
+                  it under <strong>Misc.</strong>
+                </span>
+              </p>
+            )}
+
+            <div className="categories-grid">
+              {columns.map((column, i) => (
+                <div className="category-column" key={i}>
+                  {column.map(({ category, index }) =>
+                    renderCategory(category, index)
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         <footer className="footer">
@@ -871,6 +1388,7 @@ export default function App() {
       {showReset && (
         <ConfirmReset
           count={markedCount}
+          customCount={customItems.length}
           busy={resetting}
           onConfirm={resetAll}
           onCancel={() => setShowReset(false)}
