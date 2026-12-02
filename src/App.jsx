@@ -10,6 +10,8 @@ import {
   CupSoda,
   GlassWater,
   Layers,
+  ClipboardList,
+  Copy,
   ListPlus,
   RotateCcw,
   Sandwich,
@@ -90,6 +92,20 @@ function readCollapsedCategories() {
 }
 
 // Every checkable item in each category (used for header badges).
+// Every checkable item with its full name and where it sits on the list,
+// in site order — used by the "Needs ordering" summary.
+const ORDER_ITEMS = INVENTORY.flatMap((category) =>
+  category.sections.flatMap((section) =>
+    section.items.flatMap((item) =>
+      (item.variants ?? [item]).map((entry) => ({
+        item: { ...entry, icon: entry.icon || category.icon },
+        label: entry.fullLabel || entry.label,
+        where: [category.title, section.title].filter(Boolean).join(' · '),
+      }))
+    )
+  )
+);
+
 const CATEGORY_ITEMS = Object.fromEntries(
   INVENTORY.map((category) => [
     category.id,
@@ -263,6 +279,131 @@ function AddItemForm({ onAdd, disabled }) {
         </p>
       )}
     </form>
+  );
+}
+
+const SUMMARY_COLLAPSED_KEY = 'wings-86-list-summary-collapsed-v1';
+
+// Quick-glance list of everything marked Out / Low, for whoever orders.
+function OrderSummary({ out, low }) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SUMMARY_COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [copied, setCopied] = useState(false);
+  const total = out.length + low.length;
+
+  function toggle() {
+    setCollapsed((previous) => {
+      try {
+        localStorage.setItem(SUMMARY_COLLAPSED_KEY, previous ? '0' : '1');
+      } catch {
+        // Storage unavailable — ignore.
+      }
+      return !previous;
+    });
+  }
+
+  async function copyList() {
+    const date = new Date().toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    });
+    const block = (title, entries) =>
+      entries.length
+        ? [`${title} (${entries.length})`, ...entries.map((e) => `- ${e.label}`)]
+        : [];
+
+    const text = [
+      `Wings Arena 86 List — needs ordering (${date})`,
+      '',
+      ...block('OUT OF STOCK', out),
+      ...(out.length && low.length ? [''] : []),
+      ...block('LOW STOCK', low),
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function column(type, title, entries) {
+    return (
+      <div className={`summary-column summary-${type}`}>
+        <h3>
+          {type === 'out' ? <Ban size={15} /> : <TriangleAlert size={15} />}
+          {title}
+          <span>{entries.length}</span>
+        </h3>
+
+        {entries.length === 0 ? (
+          <p className="summary-none">None</p>
+        ) : (
+          <ul>
+            {entries.map((entry) => (
+              <li className="summary-row" key={entry.item.id}>
+                <ItemIcon item={entry.item} fallback="📦" />
+                <div className="summary-name">
+                  <strong>{entry.label}</strong>
+                  <span>{entry.where}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className={`order-summary ${collapsed ? 'summary-collapsed' : ''}`}
+      aria-labelledby="order-summary-title"
+    >
+      <div className="summary-header">
+        <button
+          type="button"
+          className="summary-toggle"
+          aria-expanded={!collapsed}
+          aria-controls="order-summary-body"
+          onClick={toggle}
+        >
+          <ClipboardList size={20} />
+          <h2 id="order-summary-title">Needs ordering</h2>
+          <span className="summary-total">{total}</span>
+          <ChevronDown size={19} className="summary-chevron" />
+        </button>
+
+        {total > 0 && (
+          <button type="button" className="summary-copy" onClick={copyList}>
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? 'Copied' : 'Copy list'}
+          </button>
+        )}
+      </div>
+
+      <div className="collapse-panel" id="order-summary-body" inert={collapsed}>
+        <div className="collapse-panel-inner">
+          {total === 0 ? (
+            <p className="summary-empty">
+              Nothing is marked low or out right now. 🎉
+            </p>
+          ) : (
+            <div className="summary-columns">
+              {column('out', 'Out of stock', out)}
+              {column('low', 'Low stock', low)}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -895,6 +1036,28 @@ export default function App() {
 
   const markedCount = counts.low + counts.out;
 
+  // Everything marked Out / Low, flattened (no dropdowns), in list order.
+  const orderList = useMemo(() => {
+    const result = { out: [], low: [] };
+
+    for (const entry of ORDER_ITEMS) {
+      const status = statuses[entry.item.id];
+      if (status === 'out' || status === 'low') result[status].push(entry);
+    }
+
+    for (const item of customItems) {
+      if (item.status === 'out' || item.status === 'low') {
+        result[item.status].push({
+          item: { ...item, icon: '📝' },
+          label: item.label,
+          where: 'Misc. · Added item',
+        });
+      }
+    }
+
+    return result;
+  }, [statuses, customItems]);
+
   // An added item: same Low / Out toggles, plus a remove button.
   function renderCustomRow(item) {
     const disabled = pending.has(`custom:${item.id}`) || resetting;
@@ -1300,6 +1463,9 @@ export default function App() {
             Reset All
           </button>
         </div>
+
+        {/* QUICK-GLANCE ORDER LIST */}
+        {ready && <OrderSummary out={orderList.out} low={orderList.low} />}
 
         {/* INVENTORY */}
         {!ready && firebaseConfigured ? (
