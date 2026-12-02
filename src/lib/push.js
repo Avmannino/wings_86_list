@@ -4,7 +4,7 @@
  * The manager opens the site on their iPhone, taps Share → Add to Home Screen,
  * opens it from the home screen, and turns on "Alerts". This saves the
  * phone's push subscription in Firestore; the GitHub Actions job in /alerts
- * sends a summary when items are marked Low or Out.
+ * sends a weekly summary of Low / Out items every Monday at 8 AM Eastern.
  */
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 
@@ -103,7 +103,7 @@ export async function enableAlerts() {
 
   // Confirm on the spot that notifications show up on this device.
   await registration.showNotification('86 List alerts are on', {
-    body: 'You’ll get a summary when items are marked low or out.',
+    body: 'You’ll get a summary of low and out items every Monday at 8 AM.',
     icon: ICON,
     tag: 'wings-86-welcome',
   });

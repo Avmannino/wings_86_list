@@ -317,7 +317,7 @@ function ManagerAlerts() {
         await enableAlerts();
         setState('on');
         setMessage(
-          'Alerts are on. You’ll get a summary when items are marked low or out.'
+          'Alerts are on. You’ll get a summary of low and out items every Monday at 8 AM.'
         );
       }
     } catch (error) {

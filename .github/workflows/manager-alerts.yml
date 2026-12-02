@@ -1,14 +1,16 @@
-# Sends the manager a push summary of items newly marked Low or Out.
-# Free for public repos. GitHub runs schedules on a best-effort basis,
-# so alerts usually arrive within 5–15 minutes of an item being marked.
-name: Manager alerts
+# Weekly manager summary: every Monday at 8 AM Eastern, push one
+# notification listing everything currently marked Low or Out.
+#
+# GitHub runs schedules in UTC and sometimes late, so this checks hourly on
+# Mondays and the script sends once it's past 8 AM Eastern (once per week).
+# "Run workflow" sends the current summary right away, for testing.
+name: Manager weekly summary
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
-  workflow_dispatch: # "Run workflow" button for testing
+    - cron: '17 * * * 1' # every hour on Monday (UTC)
+  workflow_dispatch:
 
-# Never run two checks at once.
 concurrency:
   group: manager-alerts
   cancel-in-progress: false
@@ -42,3 +44,4 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: https://avmannino.github.io/wings_86_list/
+          FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' }}
