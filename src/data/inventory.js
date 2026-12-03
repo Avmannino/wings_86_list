@@ -70,7 +70,6 @@ export const INVENTORY = [
             { id: 'gatorade-red', label: 'Red', image: photo('gatorade-red') },
             { id: 'gatorade-blue', label: 'Blue', image: photo('gatorade-blue') },
             { id: 'gatorade-yellow', label: 'Yellow', image: photo('gatorade-yellow') },
-            { id: 'gatorade-grey', label: 'Grey', note: 'Advanced Rehydration' },
             { id: 'gatorade-zero-orange', label: 'Zero – Orange', image: photo('gatorade-zero-orange') },
             { id: 'gatorade-zero-white', label: 'Zero – White', image: photo('gatorade-zero-white') },
             { id: 'gatorade-zero-blue', label: 'Zero – Blue', image: photo('gatorade-zero-blue') },
@@ -89,7 +88,7 @@ export const INVENTORY = [
           { id: 'aquafina', label: 'Aquafina Water', image: photo('aquafina') },
 
           group('muscle-milk', 'Muscle Milk', [
-            { id: 'muscle-milk-vanilla', label: 'Vanilla', icon: '🥛' },
+            { id: 'muscle-milk-vanilla', label: 'Vanilla', icon: '🥛', image: photo('muscle-milk-vanilla') },
             { id: 'muscle-milk-chocolate', label: 'Chocolate', image: photo('muscle-milk-chocolate') },
           ]),
 
@@ -100,7 +99,7 @@ export const INVENTORY = [
 
           group('natalies', 'Natalie’s Juices', [
             { id: 'natalies-orange', label: 'Orange', icon: '🍊', image: photo('natalies-orange') },
-            { id: 'natalies-tangerine', label: 'Tangerine', icon: '🍊' },
+            { id: 'natalies-tangerine', label: 'Tangerine', icon: '🍊', image: photo('natalies-tangerine') },
             { id: 'natalies-strawberry-lemonade', label: 'Strawberry Lemonade', icon: '🍓' },
           ], { icon: '🧃' }),
 
@@ -140,10 +139,9 @@ export const INVENTORY = [
             { id: 'tea-english-breakfast', label: 'English Breakfast', icon: '☕' },
           ], { image: photo('tea') }),
 
-          group('califia', 'Califia', [
-            { id: 'califia-oat-milk', label: 'Oat Milk', image: photo('califia-oat-milk') },
-            { id: 'califia-almond-milk', label: 'Almond Milk' },
-          ], { icon: '🥛' }),
+          { id: 'califia-oat-milk', label: 'Califia Oat Milk', icon: '🥛', image: photo('califia-oat-milk') },
+          // ID kept from when this was listed as Califia, so saved marks carry over.
+          { id: 'califia-almond-milk', label: 'Sysco Barista Blend Almond Milk', icon: '🥛', image: photo('sysco-almond-milk') },
 
           { id: 'half-and-half', label: 'Half & Half', icon: '🥛', image: photo('half-and-half') },
           { id: 'whole-milk', label: 'Whole Milk', icon: '🥛', image: photo('whole-milk') },
@@ -362,12 +360,12 @@ export const INVENTORY = [
     title: 'Misc.',
     icon: '📎',
     items: [
-      { id: 'printer-paper', label: 'Printer Paper', icon: '📄' },
+      { id: 'printer-paper', label: 'Printer Paper', icon: '📄', image: photo('printer-paper') },
       { id: 'printer-ink', label: 'Printer Ink', icon: '🖨️', image: photo('printer-ink') },
       { id: 'scissors', label: 'Scissors', icon: '✂️', image: photo('scissors') },
       { id: 'pens', label: 'Pens', icon: '🖊️', image: photo('pens') },
       { id: 'sharpies', label: 'Sharpies', icon: '🖍️', image: photo('sharpies') },
-      { id: 'pour-my-beer-cards', label: 'Pour My Beer Cards', icon: '🍺' },
+      { id: 'pour-my-beer-cards', label: 'Pour My Beer Cards', icon: '🍺', image: photo('pour-my-beer-cards') },
     ],
   },
 ];
