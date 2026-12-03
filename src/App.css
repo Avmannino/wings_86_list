@@ -1046,7 +1046,17 @@ input:focus-visible {
   background: #101826;
 }
 
-.item-list + .add-item {
+/* "Add an item" card, under the Needs ordering summary. */
+.add-card {
+  margin-bottom: 22px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+}
+
+.add-item + .item-list {
   border-top: 1px solid var(--row-border);
 }
 
@@ -1149,22 +1159,6 @@ input:focus-visible {
 
 .remove-button:disabled {
   opacity: 0.5;
-}
-
-.search-miss {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: -6px 0 18px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px dashed #33425c;
-  color: #a9b7cc;
-  font-size: 13px;
-}
-
-.search-miss svg {
-  flex-shrink: 0;
 }
 
 /* EMPTY STATE */

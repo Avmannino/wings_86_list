@@ -54,7 +54,7 @@ const ITEM_LABELS = Object.fromEntries(
 const STORAGE_KEY = 'wings-86-list-statuses-v1';
 const COLLECTION_NAME = 'wings86Statuses';
 
-// Items staff add under Misc. (not part of the fixed inventory).
+// Items staff add with "Add an item" (not part of the fixed inventory).
 const CUSTOM_KEY = 'wings-86-list-custom-items-v1';
 const CUSTOM_COLLECTION = 'wings86CustomItems';
 const CUSTOM_MAX_LENGTH = 80;
@@ -544,8 +544,8 @@ function ConfirmReset({ count, customCount, busy, onConfirm, onCancel }) {
               {' '}It will also remove{' '}
               <strong>
                 {customCount} added {customCount === 1 ? 'item' : 'items'}
-              </strong>{' '}
-              under Misc.
+              </strong>
+              .
             </>
           )}
           {firebaseConfigured
@@ -626,7 +626,7 @@ export default function App() {
     firebaseConfigured ? [] : readLocalCustomItems()
   );
 
-  // Listen for items added under Misc.
+  // Listen for items added with "Add an item".
   useEffect(() => {
     if (!firebaseConfigured) {
       const onStorage = (event) => {
@@ -786,17 +786,6 @@ export default function App() {
     return INVENTORY.map((category) => {
       const categoryMatch = !query || has(category.title);
 
-      // Misc.: the added items, filtered like everything else.
-      if (category.custom) {
-        const items = customItems.filter(
-          (item) =>
-            (categoryMatch || has(item.label)) &&
-            (filter === 'all' || item.status === filter)
-        );
-
-        return { ...category, sections: [], items };
-      }
-
       const sections = category.sections
         .map((section) => ({
           ...section,
@@ -812,18 +801,19 @@ export default function App() {
         sections,
         items: sections.flatMap((section) => section.items),
       };
-    }).filter(
-      (category) =>
-        category.items.length > 0 ||
-        // Keep the add form reachable unless a Low / Out filter is on.
-        (category.custom && filter === 'all')
-    );
-  }, [search, filter, statuses, customItems]);
+    }).filter((category) => category.items.length > 0);
+  }, [search, filter, statuses]);
 
-  // True when a search finds nothing on the fixed list.
-  const noListMatches =
-    Boolean(search.trim()) &&
-    !visibleCategories.some((category) => !category.custom);
+  // Added items (not on the fixed list), filtered by search and Low / Out.
+  const visibleCustomItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return customItems.filter(
+      (item) =>
+        (!query || item.label.toLowerCase().includes(query)) &&
+        (filter === 'all' || item.status === filter)
+    );
+  }, [customItems, search, filter]);
 
   // Split cards into two balanced columns so opening a dropdown
   // never moves cards from one column to the other.
@@ -957,9 +947,9 @@ export default function App() {
     const CategoryIcon = categoryIcons[category.id] || Tag;
     const open = forceOpen || !collapsedCategories.has(category.id);
     const panelId = `category-panel-${category.id}`;
-    const allStatuses = category.custom
-      ? customItems.map((item) => item.status)
-      : CATEGORY_ITEMS[category.id].map((item) => statuses[item.id]);
+    const allStatuses = CATEGORY_ITEMS[category.id].map(
+      (item) => statuses[item.id]
+    );
     const low = allStatuses.filter((s) => s === 'low').length;
     const out = allStatuses.filter((s) => s === 'out').length;
 
@@ -998,18 +988,6 @@ export default function App() {
 
         <div className="collapse-panel" id={panelId} inert={!open}>
           <div className="collapse-panel-inner">
-            {category.custom && (
-              <>
-                {category.items.length > 0 && (
-                  <ul className="item-list">
-                    {category.items.map(renderCustomRow)}
-                  </ul>
-                )}
-
-                <AddItemForm onAdd={addCustomItem} disabled={resetting} />
-              </>
-            )}
-
             {category.sections.map((section) => (
               <div className="category-section" key={section.id}>
                 {section.title && (
@@ -1050,7 +1028,7 @@ export default function App() {
         result[item.status].push({
           item: { ...item, icon: '📝' },
           label: item.label,
-          where: 'Misc. · Added item',
+          where: 'Added item',
         });
       }
     }
@@ -1299,7 +1277,7 @@ export default function App() {
     try {
       if (firebaseConfigured) {
         // Every status doc (including any left from removed items)
-        // plus every added item under Misc.
+        // plus every added item.
         const refs = [
           ...Object.keys(statuses).map((id) => doc(db, COLLECTION_NAME, id)),
           ...customItems.map((item) => doc(db, CUSTOM_COLLECTION, item.id)),
@@ -1467,6 +1445,19 @@ export default function App() {
         {/* QUICK-GLANCE ORDER LIST */}
         {ready && <OrderSummary out={orderList.out} low={orderList.low} />}
 
+        {/* ADD AN ITEM THAT ISN'T ON THE LIST */}
+        {ready && (
+          <section className="add-card" aria-label="Add an item that isn’t on the list">
+            <AddItemForm onAdd={addCustomItem} disabled={resetting} />
+
+            {visibleCustomItems.length > 0 && (
+              <ul className="item-list">
+                {visibleCustomItems.map(renderCustomRow)}
+              </ul>
+            )}
+          </section>
+        )}
+
         {/* INVENTORY */}
         {!ready && firebaseConfigured ? (
           <div className="empty-state">
@@ -1481,7 +1472,10 @@ export default function App() {
           <div className="empty-state">
             <Search size={30} />
             <h3>No items found</h3>
-            <p>Try another search or clear the filter.</p>
+            <p>
+              Try another search or clear the filter. Not on the list? Add it
+              with the box above.
+            </p>
 
             <button
               type="button"
@@ -1495,27 +1489,15 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <>
-            {noListMatches && (
-              <p className="search-miss" role="status">
-                <Search size={16} />
-                <span>
-                  Nothing on the list matches “{search.trim()}”. You can add
-                  it under <strong>Misc.</strong>
-                </span>
-              </p>
-            )}
-
-            <div className="categories-grid">
-              {columns.map((column, i) => (
-                <div className="category-column" key={i}>
-                  {column.map(({ category, index }) =>
-                    renderCategory(category, index)
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
+          <div className="categories-grid">
+            {columns.map((column, i) => (
+              <div className="category-column" key={i}>
+                {column.map(({ category, index }) =>
+                  renderCategory(category, index)
+                )}
+              </div>
+            ))}
+          </div>
         )}
 
         <footer className="footer">
@@ -1546,7 +1528,22 @@ export default function App() {
             >
               CC BY-SA
             </a>
-            )
+            ) and{' '}
+            <a
+              href="https://commons.wikimedia.org"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Wikimedia Commons
+            </a>
+            {' · '}
+            <a
+              href={`${import.meta.env.BASE_URL}items/CREDITS.md`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Full credits
+            </a>
           </span>
         </footer>
       </main>

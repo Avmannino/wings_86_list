@@ -55,7 +55,7 @@ export const INVENTORY = [
         title: 'Cold Drinks',
         items: [
           group('celsius', 'Celsius', [
-            { id: 'celsius-peach', label: 'Peach' },
+            { id: 'celsius-peach', label: 'Peach', image: photo('celsius-peach') },
             { id: 'celsius-arctic-vibe', label: 'Arctic Vibe', image: photo('celsius-arctic-vibe') },
             { id: 'celsius-tropical-vibe', label: 'Tropical Vibe' },
           ], { image: photo('celsius') }),
@@ -70,6 +70,7 @@ export const INVENTORY = [
             { id: 'gatorade-red', label: 'Red', image: photo('gatorade-red') },
             { id: 'gatorade-blue', label: 'Blue', image: photo('gatorade-blue') },
             { id: 'gatorade-yellow', label: 'Yellow', image: photo('gatorade-yellow') },
+            { id: 'gatorade-grey', label: 'Grey', note: 'Advanced Rehydration' },
             { id: 'gatorade-zero-orange', label: 'Zero – Orange', image: photo('gatorade-zero-orange') },
             { id: 'gatorade-zero-white', label: 'Zero – White', image: photo('gatorade-zero-white') },
             { id: 'gatorade-zero-blue', label: 'Zero – Blue', image: photo('gatorade-zero-blue') },
@@ -81,7 +82,7 @@ export const INVENTORY = [
             { id: 'gatorlyte-strawberry-kiwi', label: 'Strawberry Kiwi', image: photo('gatorlyte-strawberry-kiwi') },
             { id: 'gatorlyte-orange', label: 'Orange', image: photo('gatorlyte-orange') },
             { id: 'gatorlyte-mixed-berry', label: 'Mixed Berry', image: photo('gatorlyte-mixed-berry') },
-            { id: 'gatorlyte-white', label: 'White' },
+            { id: 'gatorlyte-white', label: 'White', image: photo('gatorlyte-white') },
             { id: 'gatorlyte-glacier-freeze', label: 'Glacier Freeze' },
           ]),
 
@@ -98,7 +99,7 @@ export const INVENTORY = [
           ]),
 
           group('natalies', 'Natalie’s Juices', [
-            { id: 'natalies-orange', label: 'Orange', icon: '🍊' },
+            { id: 'natalies-orange', label: 'Orange', icon: '🍊', image: photo('natalies-orange') },
             { id: 'natalies-tangerine', label: 'Tangerine', icon: '🍊' },
             { id: 'natalies-strawberry-lemonade', label: 'Strawberry Lemonade', icon: '🍓' },
           ], { icon: '🧃' }),
@@ -122,20 +123,30 @@ export const INVENTORY = [
 
       {
         id: 'coffee-hot-chocolate',
-        title: 'Coffee & Hot Chocolate',
+        title: 'Coffee, Tea & Hot Chocolate',
         items: [
           group('bonjo', 'Bonjo', [
-            { id: 'bonjo-coffee', label: 'Coffee', icon: '☕' },
-            { id: 'bonjo-hot-chocolate', label: 'Hot Chocolate', icon: '🍫' },
+            { id: 'bonjo-coffee', label: 'Coffee', icon: '☕', image: photo('bonjo-coffee') },
+            { id: 'bonjo-hot-chocolate', label: 'Hot Chocolate', icon: '🍫', image: photo('bonjo-hot-chocolate') },
           ], { icon: '☕' }),
 
+          group('tea', 'Tea', [
+            { id: 'tea-lemon-ginger', label: 'Lemon Ginger', icon: '🍋' },
+            { id: 'tea-peppermint', label: 'Peppermint', icon: '🌿' },
+            { id: 'tea-hibiscus', label: 'Hibiscus', icon: '🌺' },
+            { id: 'tea-jasmine-green', label: 'Jasmine Green Tea', icon: '🍵' },
+            { id: 'tea-earl-grey', label: 'Earl Grey', icon: '🫖' },
+            { id: 'tea-chamomile', label: 'Chamomile', icon: '🌼' },
+            { id: 'tea-english-breakfast', label: 'English Breakfast', icon: '☕' },
+          ], { image: photo('tea') }),
+
           group('califia', 'Califia', [
-            { id: 'califia-oat-milk', label: 'Oat Milk' },
+            { id: 'califia-oat-milk', label: 'Oat Milk', image: photo('califia-oat-milk') },
             { id: 'califia-almond-milk', label: 'Almond Milk' },
           ], { icon: '🥛' }),
 
-          { id: 'half-and-half', label: 'Half & Half', icon: '🥛' },
-          { id: 'whole-milk', label: 'Whole Milk', icon: '🥛' },
+          { id: 'half-and-half', label: 'Half & Half', icon: '🥛', image: photo('half-and-half') },
+          { id: 'whole-milk', label: 'Whole Milk', icon: '🥛', image: photo('whole-milk') },
         ],
       },
     ],
@@ -151,7 +162,7 @@ export const INVENTORY = [
         title: 'Fresh',
         items: [
           group('yogurt-cups', 'Yogurt Cups', [
-            { id: 'yogurt-greek-blueberry', label: 'Blueberry Greek', icon: '🫐' },
+            { id: 'yogurt-greek-blueberry', label: 'Blueberry Greek', icon: '🫐', image: photo('yogurt-greek-blueberry') },
             { id: 'yogurt-greek-vanilla', label: 'Vanilla Greek', image: photo('yogurt-greek-vanilla') },
             { id: 'yogurt-lowfat-strawberry', label: 'Strawberry Low-Fat', image: photo('yogurt-lowfat-strawberry') },
           ]),
@@ -159,24 +170,24 @@ export const INVENTORY = [
           group('dilly-bites', 'Dilly Bites', [
             { id: 'dilly-bites-plain', label: 'Plain' },
             { id: 'dilly-bites-medium', label: 'Medium' },
-            { id: 'dilly-bites-hot', label: 'Hot' },
+            { id: 'dilly-bites-hot', label: 'Hot', image: photo('dilly-bites-hot') },
           ], { note: 'Fresh-cut pickle snacking bites', image: photo('dilly-bites') }),
 
           group('hummus-pretzels', 'Hummus with Pretzels', [
             { id: 'hummus-classic-pretzels', label: 'Classic' },
-            { id: 'hummus-red-pepper-pretzels', label: 'Roasted Red Pepper', icon: '🫑' },
+            { id: 'hummus-red-pepper-pretzels', label: 'Roasted Red Pepper', icon: '🫑', image: photo('hummus-red-pepper-pretzels') },
           ], { icon: '🥨' }),
 
-          { id: 'string-cheese', label: 'String Cheese', icon: '🧀' },
+          { id: 'string-cheese', label: 'String Cheese', icon: '🧀', image: photo('string-cheese') },
 
-          group('olli', 'Olli Snack Packs', [
-            { id: 'olli-pepperoni-cheese', label: 'Pepperoni & Cheese', icon: '🍕' },
-            { id: 'olli-salami-cheese', label: 'Salami & Cheese' },
-          ], { icon: '🧀' }),
+          group('olli', 'Olli Charcuterie', [
+            { id: 'olli-salami-cheese', label: 'Genoa', image: photo('olli-genoa') },
+            { id: 'olli-pepperoni-cheese', label: 'Pepperoni' },
+          ], { image: photo('olli-genoa') }),
 
           group('yoggies', 'Yoggies', [
-            { id: 'yoggies-strawberry', label: 'Strawberry' },
-            { id: 'yoggies-mixed-berry', label: 'Mixed Berry' },
+            { id: 'yoggies-strawberry', label: 'Strawberry', image: photo('yoggies-strawberry') },
+            { id: 'yoggies-mixed-berry', label: 'Mixed Berry', image: photo('yoggies-mixed-berry') },
           ], { image: photo('yoggies') }),
         ],
       },
@@ -186,12 +197,12 @@ export const INVENTORY = [
         title: 'Breakfast',
         items: [
           group('oatmeal', 'Oatmeal', [
-            { id: 'oatmeal-apple', label: 'Apple', icon: '🍎' },
-            { id: 'oatmeal-maple-brown-sugar', label: 'Maple Brown Sugar' },
+            { id: 'oatmeal-apple', label: 'Apple', icon: '🍎', image: photo('oatmeal-apple') },
+            { id: 'oatmeal-maple-brown-sugar', label: 'Maple Brown Sugar', image: photo('oatmeal-maple-brown-sugar') },
           ], { icon: '🥣' }),
 
           group('crumb-cake', 'Crumb Cake', [
-            { id: 'crumb-cake-cinnamon', label: 'Cinnamon' },
+            { id: 'crumb-cake-cinnamon', label: 'Cinnamon', image: photo('crumb-cake-cinnamon') },
             { id: 'crumb-cake-almond', label: 'Almond' },
             { id: 'crumb-cake-lemon', label: 'Lemon', icon: '🍋' },
           ], { icon: '🍰' }),
@@ -220,9 +231,9 @@ export const INVENTORY = [
           { id: 'smartfood-white-cheddar', label: 'Smartfood Popcorn', note: 'White Cheddar', image: photo('smartfood-white-cheddar') },
           { id: 'goldfish', label: 'Goldfish', note: 'Single', image: photo('goldfish') },
           { id: 'cheez-it', label: 'Cheez-It', image: photo('cheez-it') },
-          { id: 'ritz-bits', label: 'Ritz Bits Minis', icon: '🧀' },
+          { id: 'ritz-bits', label: 'Ritz Bits Minis', icon: '🧀', image: photo('ritz-bits') },
           { id: 'annies-bunnies', label: 'Annie’s Bunny Snacks', image: photo('annies-bunnies') },
-          { id: 'animal-crackers', label: 'Animal Crackers', icon: '🦁' },
+          { id: 'animal-crackers', label: 'Animal Crackers', icon: '🦁', image: photo('animal-crackers') },
           { id: 'rold-gold-pretzels', label: 'Rold Gold Pretzel Bags', image: photo('rold-gold-pretzels') },
           { id: 'chex-mix', label: 'Chex Mix', image: photo('chex-mix') },
           { id: 'planters-peanuts-salted', label: 'Planters Peanuts', note: 'Salted', image: photo('planters-peanuts-salted') },
@@ -246,10 +257,18 @@ export const INVENTORY = [
             { id: 'rxbar-pb-chocolate', label: 'Peanut Butter Chocolate', image: photo('rxbar-pb-chocolate') },
           ]),
 
-          { id: 'gatorade-protein-bar', label: 'Gatorade Protein Bars', image: photo('gatorade-protein-bar') },
-          { id: 'aloha-bars', label: 'Aloha Bars', image: photo('aloha-bars') },
+          group('gatorade-protein-bars', 'Gatorade Protein Bars', [
+            { id: 'gatorade-protein-bar-pb-chocolate', label: 'Peanut Butter Chocolate', image: photo('gatorade-protein-bar') },
+            { id: 'gatorade-protein-bar-cookies-creme', label: 'Cookies & Creme' },
+          ], { image: photo('gatorade-protein-bar') }),
+
+          group('aloha', 'Aloha Bars', [
+            { id: 'aloha-banana-bread', label: 'Banana Bread Chocolate Chip' },
+            { id: 'aloha-coconut-chocolate-almond', label: 'Coconut Chocolate Almond', image: photo('aloha-coconut-chocolate-almond') },
+            { id: 'aloha-cookie-dough', label: 'Chocolate Chip Cookie Dough', image: photo('aloha-cookie-dough') },
+          ], { image: photo('aloha-bars') }),
           { id: 'oats-honey-bars', label: 'Crunchy Oats & Honey Bars', image: photo('oats-honey-bars') },
-          { id: 'rice-krispies-treats', label: 'Rice Krispies Treats', icon: '🍚' },
+          { id: 'rice-krispies-treats', label: 'Rice Krispies Treats', icon: '🍚', image: photo('rice-krispies-treats') },
         ],
       },
 
@@ -264,7 +283,7 @@ export const INVENTORY = [
 
           group('mms', 'M&M’s', [
             { id: 'mms-peanut', label: 'Peanut', image: photo('mms') },
-            { id: 'mms-original', label: 'Original', icon: '🍬' },
+            { id: 'mms-original', label: 'Original', icon: '🍬', image: photo('mms-original') },
           ]),
         ],
       },
@@ -285,13 +304,13 @@ export const INVENTORY = [
     title: 'Smoothies',
     icon: '🥤',
     items: [
-      { id: 'smoothie-strawberries', label: 'Strawberries', icon: '🍓' },
-      { id: 'smoothie-bananas', label: 'Bananas', icon: '🍌' },
-      { id: 'smoothie-mangos', label: 'Mangos', icon: '🥭' },
-      { id: 'smoothie-pineapples', label: 'Pineapples', icon: '🍍' },
-      { id: 'smoothie-mixed-berries', label: 'Mixed Berries', icon: '🫐' },
-      { id: 'smoothie-apple-juice', label: 'Apple Juice', icon: '🍎' },
-      { id: 'smoothie-orange-juice', label: 'Orange Juice', icon: '🍊' },
+      { id: 'smoothie-strawberries', label: 'Strawberries', icon: '🍓', image: photo('smoothie-strawberries') },
+      { id: 'smoothie-bananas', label: 'Bananas', icon: '🍌', image: photo('smoothie-bananas') },
+      { id: 'smoothie-mangos', label: 'Mangos', icon: '🥭', image: photo('smoothie-mangos') },
+      { id: 'smoothie-pineapples', label: 'Pineapples', icon: '🍍', image: photo('smoothie-pineapples') },
+      { id: 'smoothie-mixed-berries', label: 'Mixed Berries', icon: '🫐', image: photo('smoothie-mixed-berries') },
+      { id: 'smoothie-apple-juice', label: 'Apple Juice', icon: '🍎', image: photo('smoothie-apple-juice') },
+      { id: 'smoothie-orange-juice', label: 'Orange Juice', icon: '🍊', image: photo('smoothie-orange-juice') },
     ],
   },
 
@@ -305,21 +324,21 @@ export const INVENTORY = [
         id: 'supplies-general',
         title: null,
         items: [
-          { id: 'paper-goods', label: 'Paper Goods', icon: '🍽️' },
-          { id: 'napkins', label: 'Napkins', icon: '🧻' },
+          { id: 'paper-goods', label: 'Paper Goods', icon: '🍽️', image: photo('paper-goods') },
+          { id: 'napkins', label: 'Napkins', icon: '🧻', image: photo('napkins') },
           group('cups', 'Cups', [
-            { id: 'cups-smoothie', label: 'Smoothie Cups', icon: '🥤' },
-            { id: 'cups-coffee', label: 'Coffee Cups', icon: '☕' },
+            { id: 'cups-smoothie', label: 'Smoothie Cups', icon: '🥤', image: photo('cups-smoothie') },
+            { id: 'cups-coffee', label: 'Coffee Cups', icon: '☕', image: photo('cups-coffee') },
             { id: 'cups-soup', label: 'Soup Cups', icon: '🍲' },
           ], { icon: '🥤' }),
 
           group('lids', 'Lids', [
-            { id: 'lids-coffee', label: 'Coffee Lids', icon: '☕' },
-            { id: 'lids-smoothie', label: 'Smoothie Lids', icon: '🥤' },
-            { id: 'lids-pasta', label: 'Pasta Lids', icon: '🍝' },
+            { id: 'lids-coffee', label: 'Coffee Lids', icon: '☕', image: photo('lids-coffee') },
+            { id: 'lids-smoothie', label: 'Smoothie Lids', icon: '🥤', image: photo('lids-smoothie') },
+            { id: 'lids-pasta', label: 'Pasta Lids', icon: '🍝', image: photo('lids-pasta') },
             { id: 'lids-soup', label: 'Soup Lids', icon: '🍲' },
           ], { icon: '🫙' }),
-          { id: 'straws', label: 'Straws', icon: '🥢' },
+          { id: 'straws', label: 'Straws', icon: '🥢', image: photo('straws') },
         ],
       },
 
@@ -327,12 +346,12 @@ export const INVENTORY = [
         id: 'food-beverage-supplies',
         title: 'Food & Beverage',
         items: [
-          { id: 'coffee-stir-sticks', label: 'Coffee Stir Sticks', icon: '🪵' },
-          { id: 'coffee-sleeves', label: 'Coffee Sleeves', icon: '☕' },
-          { id: 'forks', label: 'Forks', icon: '🍴' },
-          { id: 'spoons', label: 'Spoons', icon: '🥄' },
-          { id: 'knives', label: 'Knives', icon: '🔪' },
-          { id: 'latex-gloves', label: 'Latex Gloves', icon: '🧤' },
+          { id: 'coffee-stir-sticks', label: 'Coffee Stir Sticks', icon: '🪵', image: photo('coffee-stir-sticks') },
+          { id: 'coffee-sleeves', label: 'Coffee Sleeves', icon: '☕', image: photo('coffee-sleeves') },
+          { id: 'forks', label: 'Forks', icon: '🍴', image: photo('forks') },
+          { id: 'spoons', label: 'Spoons', icon: '🥄', image: photo('spoons') },
+          { id: 'knives', label: 'Knives', icon: '🔪', image: photo('knives') },
+          { id: 'latex-gloves', label: 'Latex Gloves', icon: '🧤', image: photo('latex-gloves') },
         ],
       },
     ],
@@ -341,11 +360,15 @@ export const INVENTORY = [
   {
     id: 'misc',
     title: 'Misc.',
-    icon: '📝',
-    // No fixed items: staff add their own from the page. Added items are
-    // shared through the `wings86CustomItems` Firestore collection.
-    custom: true,
-    items: [],
+    icon: '📎',
+    items: [
+      { id: 'printer-paper', label: 'Printer Paper', icon: '📄' },
+      { id: 'printer-ink', label: 'Printer Ink', icon: '🖨️', image: photo('printer-ink') },
+      { id: 'scissors', label: 'Scissors', icon: '✂️', image: photo('scissors') },
+      { id: 'pens', label: 'Pens', icon: '🖊️', image: photo('pens') },
+      { id: 'sharpies', label: 'Sharpies', icon: '🖍️', image: photo('sharpies') },
+      { id: 'pour-my-beer-cards', label: 'Pour My Beer Cards', icon: '🍺' },
+    ],
   },
 ];
 
