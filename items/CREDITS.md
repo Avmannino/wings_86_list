@@ -1,6 +1,6 @@
 # Product photo credits
 
-Product photos come from [Open Food Facts](https://world.openfoodfacts.org) contributors and are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Product photos come from [Open Food Facts](https://world.openfoodfacts.org) contributors (licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) and [Wikimedia Commons](https://commons.wikimedia.org) (license listed per photo). Photos were resized; forks.jpg, spoons.jpg and knives.jpg are crops of one photo.
 
 - `aloha-bars.jpg` — [ALOHA Organic Protein Bar MINI Cookies and Creme](https://world.openfoodfacts.org/product/0842096111112)
 - `annies-bunnies.jpg` — [Annie's Organic Honey Bunny Grahams](https://world.openfoodfacts.org/product/0013562493975)
@@ -65,3 +65,54 @@ Product photos come from [Open Food Facts](https://world.openfoodfacts.org) cont
 - `yoggies.jpg` — [Yoggies](https://world.openfoodfacts.org/product/0846548082838)
 - `yogurt-greek-vanilla.jpg` — [Greek Yogurt Vanilla](https://world.openfoodfacts.org/product/0894700010144)
 - `yogurt-lowfat-strawberry.jpg` — [Yoplait Original Strawberry Low Fat Yogurt](https://world.openfoodfacts.org/product/0070470996172)
+- `natalies-orange.jpg` — [Natalie’s Orange Juice](https://world.openfoodfacts.org/product/0081053001008) by Open Food Facts contributors, CC BY-SA 3.0
+- `yogurt-greek-blueberry.jpg` — [Chobani blueberry greek yogurt](https://world.openfoodfacts.org/product/9310653103821) by Open Food Facts contributors, CC BY-SA 3.0
+- `hummus-red-pepper-pretzels.jpg` — [Sabra Organic Simply Roasted Red Pepper Hummus](https://world.openfoodfacts.org/product/0040822345392) by Open Food Facts contributors, CC BY-SA 3.0
+- `oatmeal-apple.jpg` — [Quaker instant oatmeal apples and cinnamon](https://world.openfoodfacts.org/product/0030000316788) by Open Food Facts contributors, CC BY-SA 3.0
+- `oatmeal-maple-brown-sugar.jpg` — [Quaker Maple & Brown Sugar Instant Oatmeal](https://world.openfoodfacts.org/product/0030000271131) by Open Food Facts contributors, CC BY-SA 3.0
+- `crumb-cake-cinnamon.jpg` — [Cinnamon crumb cakes](https://world.openfoodfacts.org/product/0667342800493) by Open Food Facts contributors, CC BY-SA 3.0
+- `animal-crackers.jpg` — [Animal crackers](https://world.openfoodfacts.org/product/0816615012761) by Open Food Facts contributors, CC BY-SA 3.0
+- `rice-krispies-treats.jpg` — [Kellogg's Rice Krispies Treats Original](https://world.openfoodfacts.org/product/0038000265013) by Open Food Facts contributors, CC BY-SA 3.0
+- `mms-original.jpg` — [Chocolate M&M](https://world.openfoodfacts.org/product/40111490) by Open Food Facts contributors, CC BY-SA 3.0
+- `celsius-peach.jpg` — [35.5CL CELSIUS PEACH VIB](https://world.openfoodfacts.org/product/6430056289731) by Open Food Facts contributors, CC BY-SA 3.0
+- `gatorlyte-white.jpg` — [Gatorlyte Cherry Lime](https://world.openfoodfacts.org/product/0052000055290) by Open Food Facts contributors, CC BY-SA 3.0
+- `dilly-bites-hot.jpg` — [Hottie Bites Hot N' Spicy Pickle Snacking Cuts](https://world.openfoodfacts.org/product/12464395) by Open Food Facts contributors, CC BY-SA 3.0
+- `yoggies-strawberry.jpg` — [Probiotic Strawberry Yoggies](https://world.openfoodfacts.org/product/0846548086560) by Open Food Facts contributors, CC BY-SA 3.0
+- `yoggies-mixed-berry.jpg` — [Probiotic Mixed Berry Yoggies](https://world.openfoodfacts.org/product/0846548086256) by Open Food Facts contributors, CC BY-SA 3.0
+- `aloha-coconut-chocolate-almond.jpg` — [Coconut Chocolate Almond](https://world.openfoodfacts.org/product/0082096109102) by Open Food Facts contributors, CC BY-SA 3.0
+- `aloha-cookie-dough.jpg` — [Protein Bar, Chocolate Chip Cookie Dough](https://world.openfoodfacts.org/product/0842096106415) by Open Food Facts contributors, CC BY-SA 3.0
+- `bonjo-coffee.jpg` — [A small cup of coffee.JPG](https://commons.wikimedia.org/wiki/File:A_small_cup_of_coffee.JPG) by Julius Schorzman, CC BY-SA 2.0
+- `bonjo-hot-chocolate.jpg` — [Hot chocolate mug with whipped cream.jpg](https://commons.wikimedia.org/wiki/File:Hot_chocolate_mug_with_whipped_cream.jpg) by User Jonik on en.wikipedia, CC BY-SA 3.0
+- `whole-milk.jpg` — [Star Wars blue milk in the dairy section of a supermarket in Clearwater, Florida, US, on 1 May 2024.jpg](https://commons.wikimedia.org/wiki/File:Star_Wars_blue_milk_in_the_dairy_section_of_a_supermarket_in_Clearwater,_Florida,_US,_on_1_May_2024.jpg) by MatthewHoobin, CC BY-SA 4.0
+- `string-cheese.jpg` — [String cheese.jpg](https://commons.wikimedia.org/wiki/File:String_cheese.jpg) by 이동원 lee, CC0
+- `smoothie-strawberries.jpg` — [Garden strawberry (Fragaria × ananassa) single2.jpg](https://commons.wikimedia.org/wiki/File:Garden_strawberry_(Fragaria_%C3%97_ananassa)_single2.jpg) by Ivar Leidus, CC BY-SA 4.0
+- `smoothie-bananas.jpg` — [Bunch of bananas on sale.jpg](https://commons.wikimedia.org/wiki/File:Bunch_of_bananas_on_sale.jpg) by Wilfredo Rodríguez (Wilfredor), CC0
+- `smoothie-mangos.jpg` — [Mangos - single and halved.jpg](https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg) by Ivar Leidus, CC BY-SA 4.0
+- `smoothie-pineapples.jpg` — [Pineapple fruit 2.jpg](https://commons.wikimedia.org/wiki/File:Pineapple_fruit_2.jpg) by Wilfredo Rodríguez (Wilfredor), CC0
+- `smoothie-mixed-berries.jpg` — [Mixed berries with sour cream and brown sugar.jpg](https://commons.wikimedia.org/wiki/File:Mixed_berries_with_sour_cream_and_brown_sugar.jpg) by Belinda Hankins Miller from U.S.A., CC BY 2.0
+- `smoothie-apple-juice.jpg` — [Russet apple juice.JPG](https://commons.wikimedia.org/wiki/File:Russet_apple_juice.JPG) by Zigzig20s, CC BY-SA 3.0
+- `smoothie-orange-juice.jpg` — [Orange juice 1 edit1.jpg](https://commons.wikimedia.org/wiki/File:Orange_juice_1_edit1.jpg) by Agency of the United States Department of Agriculture
+Edited Version by: Arad, Public domain
+- `paper-goods.jpg` — [Paper Plate.jpg](https://commons.wikimedia.org/wiki/File:Paper_Plate.jpg) by Amphion27, CC BY-SA 4.0
+- `napkins.jpg` — [Serviette, table napkin.jpg](https://commons.wikimedia.org/wiki/File:Serviette,_table_napkin.jpg) by Susan Slater, CC BY-SA 4.0
+- `cups-coffee.jpg` — [Disposable paper coffee cup at Kakadu Crocodile Hotel, Jabiru, Northern Territory, 2021.jpg](https://commons.wikimedia.org/wiki/File:Disposable_paper_coffee_cup_at_Kakadu_Crocodile_Hotel,_Jabiru,_Northern_Territory,_2021.jpg) by Kgbo, CC BY-SA 4.0
+- `lids-coffee.jpg` — [Hot Stopper in the lid of a paper coffee cup with a cardboard sleeve.jpeg](https://commons.wikimedia.org/wiki/File:Hot_Stopper_in_the_lid_of_a_paper_coffee_cup_with_a_cardboard_sleeve.jpeg) by Supuhstar, CC BY-SA 4.0
+- `lids-smoothie.jpg` — [Chilled virgin mint mojito mocktail in a clear plastic cup with a dome lid in Vijayawada, India 01.jpg](https://commons.wikimedia.org/wiki/File:Chilled_virgin_mint_mojito_mocktail_in_a_clear_plastic_cup_with_a_dome_lid_in_Vijayawada,_India_01.jpg) by Dev Jadiya, CC BY-SA 4.0
+- `lids-pasta.jpg` — [HK CWB Tung Lo Wan Road 大快活快餐店 Fairwood Restaurant lunch box cover plastic Nov-2013.JPG](https://commons.wikimedia.org/wiki/File:HK_CWB_Tung_Lo_Wan_Road_%E5%A4%A7%E5%BF%AB%E6%B4%BB%E5%BF%AB%E9%A4%90%E5%BA%97_Fairwood_Restaurant_lunch_box_cover_plastic_Nov-2013.JPG) by Leechieglawou, CC BY-SA 3.0
+- `coffee-sleeves.jpg` — [Coffee cup lid.jpg](https://commons.wikimedia.org/wiki/File:Coffee_cup_lid.jpg) by Nirzar, CC BY-SA 4.0
+- `latex-gloves.jpg` — [Latex gloves-pair.jpg](https://commons.wikimedia.org/wiki/File:Latex_gloves-pair.jpg) by real name: Nadina Wiórkiewicz
+pl.wiki: Nadine90
+commons: Nadine90, CC BY-SA 3.0
+- `califia-oat-milk.jpg` — [Oat Milk](https://world.openfoodfacts.org/product/01947489) by Open Food Facts contributors, CC BY-SA 3.0
+- `half-and-half.jpg` — [Coffee Creamer (3218389153).jpg](https://commons.wikimedia.org/wiki/File:Coffee_Creamer_(3218389153).jpg) by arvind grover from New York City, USA, CC BY-SA 2.0
+- `straws.jpg` — [Eight drinking straws (4273846588).jpg](https://commons.wikimedia.org/wiki/File:Eight_drinking_straws_(4273846588).jpg) by Horia Varlan from Bucharest, Romania, CC BY 2.0
+- `coffee-stir-sticks.jpg` — [Coffee stirrers (37609819120) (cropped).jpg](https://commons.wikimedia.org/wiki/File:Coffee_stirrers_(37609819120)_(cropped).jpg) by James Petts from London, England, CC BY-SA 2.0
+- `cups-smoothie.jpg` — [Chilled virgin mint mojito mocktail in a clear plastic cup with a dome lid in Vijayawada, India 02.jpg](https://commons.wikimedia.org/wiki/File:Chilled_virgin_mint_mojito_mocktail_in_a_clear_plastic_cup_with_a_dome_lid_in_Vijayawada,_India_02.jpg) by Dev Jadiya, CC BY-SA 4.0
+- `forks.jpg` — [CPLA Cutlery.jpg](https://commons.wikimedia.org/wiki/File:CPLA_Cutlery.jpg) by Bioleaderpack, CC BY 4.0
+- `spoons.jpg` — [CPLA Cutlery.jpg](https://commons.wikimedia.org/wiki/File:CPLA_Cutlery.jpg) by Bioleaderpack, CC BY 4.0
+- `knives.jpg` — [CPLA Cutlery.jpg](https://commons.wikimedia.org/wiki/File:CPLA_Cutlery.jpg) by Bioleaderpack, CC BY 4.0
+- `printer-ink.jpg` — [Canon PG-810 CL-811 ink cartridge.JPG](https://commons.wikimedia.org/wiki/File:Canon_PG-810_CL-811_ink_cartridge.JPG) by eFilm, CC BY-SA 4.0
+- `scissors.jpg` — [Small pair of blue scissors.jpg](https://commons.wikimedia.org/wiki/File:Small_pair_of_blue_scissors.jpg) by ZooFari, CC BY-SA 3.0
+- `pens.jpg` — [Bic 4 couleurs.jpg](https://commons.wikimedia.org/wiki/File:Bic_4_couleurs.jpg) by Prog138, CC BY-SA 4.0
+- `sharpies.jpg` — [Coloured sharpie markers.jpg](https://commons.wikimedia.org/wiki/File:Coloured_sharpie_markers.jpg) by Michael, Public domain
+- `tea.jpg` — [Red tea with silver tea bag in cup.jpg](https://commons.wikimedia.org/wiki/File:Red_tea_with_silver_tea_bag_in_cup.jpg) by J c, CC BY 2.0
