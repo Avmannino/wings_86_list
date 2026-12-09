@@ -319,8 +319,8 @@ export const INVENTORY = [
     icon: '📦',
     sections: [
       {
-        id: 'supplies-general',
-        title: null,
+        id: 'food-beverage-supplies',
+        title: 'Food & Beverage',
         items: [
           { id: 'paper-goods', label: 'Paper Goods', icon: '🍽️', image: photo('paper-goods') },
           { id: 'napkins', label: 'Napkins', icon: '🧻', image: photo('napkins') },
@@ -337,19 +337,30 @@ export const INVENTORY = [
             { id: 'lids-soup', label: 'Soup Lids', icon: '🍲' },
           ], { icon: '🫙' }),
           { id: 'straws', label: 'Straws', icon: '🥢', image: photo('straws') },
-        ],
-      },
-
-      {
-        id: 'food-beverage-supplies',
-        title: 'Food & Beverage',
-        items: [
           { id: 'coffee-stir-sticks', label: 'Coffee Stir Sticks', icon: '🪵', image: photo('coffee-stir-sticks') },
           { id: 'coffee-sleeves', label: 'Coffee Sleeves', icon: '☕', image: photo('coffee-sleeves') },
           { id: 'forks', label: 'Forks', icon: '🍴', image: photo('forks') },
           { id: 'spoons', label: 'Spoons', icon: '🥄', image: photo('spoons') },
           { id: 'knives', label: 'Knives', icon: '🔪', image: photo('knives') },
           { id: 'latex-gloves', label: 'Latex Gloves', icon: '🧤', image: photo('latex-gloves') },
+        ],
+      },
+
+      {
+        id: 'first-aid',
+        title: 'First Aid',
+        items: [
+          { id: 'ice-packs', label: 'Ice Packs', icon: '🧊' },
+          { id: 'band-aids', label: 'Band-Aids', icon: '🩹' },
+          { id: 'gauze-pads', label: 'Gauze Pads', icon: '🩹' },
+          { id: 'gauze-roll', label: 'Gauze Roll', icon: '🧻' },
+          { id: 'medical-tape', label: 'Medical Tape', icon: '🩹' },
+          { id: 'advil', label: 'Advil', note: 'Ibuprofen', icon: '💊' },
+          { id: 'tylenol', label: 'Tylenol', note: 'Acetaminophen', icon: '💊' },
+          { id: 'aspirin', label: 'Aspirin', icon: '💊' },
+          { id: 'alcohol-wipes', label: 'Alcohol Wipes', icon: '🧽' },
+          { id: 'burn-cream', label: 'Burn Cream', icon: '🧴' },
+          { id: 'antibiotic-cream', label: 'Antibiotic Cream', icon: '🧴' },
         ],
       },
     ],

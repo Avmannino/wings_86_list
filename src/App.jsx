@@ -80,17 +80,6 @@ const KNOWN_LABELS = new Set(
   )
 );
 
-const COLLAPSED_KEY = 'wings-86-list-collapsed-categories-v1';
-
-function readCollapsedCategories() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]');
-    return new Set(Array.isArray(raw) ? raw : []);
-  } catch {
-    return new Set();
-  }
-}
-
 // Every checkable item in each category (used for header badges).
 // Every checkable item with its full name and where it sits on the list,
 // in site order — used by the "Needs ordering" summary.
@@ -282,29 +271,15 @@ function AddItemForm({ onAdd, disabled }) {
   );
 }
 
-const SUMMARY_COLLAPSED_KEY = 'wings-86-list-summary-collapsed-v1';
-
 // Quick-glance list of everything marked Out / Low, for whoever orders.
+// Always starts open.
 function OrderSummary({ out, low }) {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(SUMMARY_COLLAPSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
   const total = out.length + low.length;
 
   function toggle() {
-    setCollapsed((previous) => {
-      try {
-        localStorage.setItem(SUMMARY_COLLAPSED_KEY, previous ? '0' : '1');
-      } catch {
-        // Storage unavailable — ignore.
-      }
-      return !previous;
-    });
+    setCollapsed((previous) => !previous);
   }
 
   async function copyList() {
@@ -591,24 +566,11 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   const [pending, setPending] = useState(() => new Set());
   const [expanded, setExpanded] = useState(() => new Set());
-  const [collapsedCategories, setCollapsedCategories] = useState(
-    readCollapsedCategories
-  );
-
-  // Remember which category cards this browser has collapsed.
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        COLLAPSED_KEY,
-        JSON.stringify([...collapsedCategories])
-      );
-    } catch {
-      // Storage unavailable (private mode, etc.) — ignore.
-    }
-  }, [collapsedCategories]);
+  // Category cards start closed on every load; tap a header to open one.
+  const [openCategories, setOpenCategories] = useState(() => new Set());
 
   function toggleCategory(categoryId) {
-    setCollapsedCategories((previous) => {
+    setOpenCategories((previous) => {
       const next = new Set(previous);
 
       if (next.has(categoryId)) {
@@ -945,7 +907,7 @@ export default function App() {
 
   function renderCategory(category, index) {
     const CategoryIcon = categoryIcons[category.id] || Tag;
-    const open = forceOpen || !collapsedCategories.has(category.id);
+    const open = forceOpen || openCategories.has(category.id);
     const panelId = `category-panel-${category.id}`;
     const allStatuses = CATEGORY_ITEMS[category.id].map(
       (item) => statuses[item.id]
