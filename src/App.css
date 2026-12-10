@@ -1291,6 +1291,79 @@ input:focus-visible {
   opacity: 0.5;
 }
 
+/* "Keep on list" button and dialog */
+
+.keep-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #2f4a73;
+  background: rgba(99, 168, 255, 0.08);
+  color: #8fc0ff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.keep-button:hover:not(:disabled) {
+  background: rgba(99, 168, 255, 0.18);
+}
+
+.keep-button:disabled {
+  opacity: 0.5;
+}
+
+.modal-icon-keep {
+  background: #16294a;
+  color: #8fc0ff;
+}
+
+.keep-label {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d4dce9;
+}
+
+.keep-select {
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #33405a;
+  background: #0e1725;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.keep-select:focus {
+  outline: 3px solid rgba(99, 168, 255, 0.6);
+  outline-offset: 1px;
+}
+
+.keep-confirm {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-weight: 800;
+  font-size: 12px;
+  background: #2f6fd6;
+  color: #fff;
+}
+
+.keep-confirm:hover:not(:disabled) {
+  background: #3b7ee8;
+}
+
+.keep-confirm:disabled {
+  opacity: 0.6;
+}
+
 /* EMPTY STATE */
 
 .empty-state {

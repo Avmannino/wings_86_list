@@ -36,7 +36,13 @@ import {
 } from 'firebase/firestore';
 
 import wingsLogo from './assets/wings-logo-badge.png';
-import { ALL_ITEMS, INVENTORY } from './data/inventory';
+import {
+  LIST_DESTINATIONS,
+  LIST_ITEMS_COLLECTION,
+  buildInventory,
+  leafItems,
+  listItemId,
+} from './data/listItems';
 import { db, firebaseConfigured } from './lib/firebase';
 import {
   disableAlerts,
@@ -44,12 +50,6 @@ import {
   getAlertState,
   shouldOfferAlerts,
 } from './lib/push';
-
-// Readable name for each checkable item, saved with its status so the
-// manager's alert can say "Gatorade – Blue" instead of an ID.
-const ITEM_LABELS = Object.fromEntries(
-  ALL_ITEMS.map((item) => [item.id, item.fullLabel || item.label])
-);
 
 const STORAGE_KEY = 'wings-86-list-statuses-v1';
 const COLLECTION_NAME = 'wings86Statuses';
@@ -71,18 +71,21 @@ function readLocalCustomItems() {
   }
 }
 
-// Names already on the fixed list, to stop duplicates being added.
-const KNOWN_LABELS = new Set(
-  ALL_ITEMS.flatMap((item) =>
-    [item.label, item.fullLabel]
-      .filter(Boolean)
-      .map((label) => label.toLowerCase())
-  )
-);
+// Items kept on the list with "Keep on list" (browser-only preview mode).
+const LIST_KEY = 'wings-86-list-kept-items-v1';
 
-// Every checkable item in each category (used for header badges).
-// Every checkable item with its full name and where it sits on the list,
-// in site order — used by the "Needs ordering" summary.
+function readLocalListItems() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIST_KEY) || '[]');
+
+    return Array.isArray(raw)
+      ? raw.filter((item) => item && typeof item.label === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 // ---------- Search suggestions ----------
 
 // Lowercase, strip accents (jalapeño → jalapeno), straighten quotes/dashes.
@@ -97,7 +100,7 @@ function normalize(text) {
 }
 
 // Everything you can jump to: products with flavors, flavors, and items.
-const SEARCH_INDEX = INVENTORY.flatMap((category) =>
+const buildSearchIndex = (inventory) => inventory.flatMap((category) =>
   category.sections.flatMap((section) => {
     const where = [category.title, section.title].filter(Boolean).join(' · ');
 
@@ -160,7 +163,7 @@ function matchScore(entry, query) {
   return score && entry.kind === 'group' ? score + 5 : score;
 }
 
-function findSuggestions(query, customItems, limit = 8) {
+function findSuggestions(query, customItems, searchIndex, limit = 8) {
   const q = normalize(query).trim();
   if (!q) return [];
 
@@ -170,12 +173,12 @@ function findSuggestions(query, customItems, limit = 8) {
     label: item.label,
     where: 'Added item',
     item: { ...item, icon: '📝' },
-    order: SEARCH_INDEX.length + i,
+    order: searchIndex.length + i,
     key: normalize(item.label),
     whereKey: 'added item',
   }));
 
-  return [...SEARCH_INDEX, ...custom]
+  return [...searchIndex, ...custom]
     .map((entry) => ({ entry, score: matchScore(entry, q) }))
     .filter(({ score }) => score > 0)
     .sort(
@@ -204,33 +207,62 @@ function Highlight({ text, query }) {
   );
 }
 
-const ORDER_ITEMS = INVENTORY.flatMap((category) =>
-  category.sections.flatMap((section) =>
-    section.items.flatMap((item) =>
-      (item.variants ?? [item]).map((entry) => ({
-        item: { ...entry, icon: entry.icon || category.icon },
-        label: entry.fullLabel || entry.label,
-        where: [category.title, section.title].filter(Boolean).join(' · '),
-      }))
-    )
-  )
-);
+// Lookups derived from the inventory (the fixed list plus kept items).
+function deriveIndexes(inventory) {
+  const allItems = leafItems(inventory);
 
-const CATEGORY_ITEMS = Object.fromEntries(
-  INVENTORY.map((category) => [
-    category.id,
-    category.items.flatMap((item) => item.variants ?? [item]),
-  ])
-);
+  return {
+    allItems,
 
-// Full flavor list for each product (used for its low / out badges).
-const GROUP_FLAVORS = Object.fromEntries(
-  INVENTORY.flatMap((category) =>
-    category.items
-      .filter((item) => item.variants)
-      .map((item) => [item.id, item.variants])
-  )
-);
+    // Readable name for each checkable item, saved with its status so the
+    // manager's alert can say "Gatorade – Blue" instead of an ID.
+    itemLabels: Object.fromEntries(
+      allItems.map((item) => [item.id, item.fullLabel || item.label])
+    ),
+
+    // Names already on the list, to stop duplicates being added.
+    knownLabels: new Set(
+      allItems.flatMap((item) =>
+        [item.label, item.fullLabel]
+          .filter(Boolean)
+          .map((label) => label.toLowerCase())
+      )
+    ),
+
+    // Every checkable item with its full name and where it sits on the
+    // list, in site order — used by the "Needs ordering" summary.
+    orderItems: inventory.flatMap((category) =>
+      category.sections.flatMap((section) =>
+        section.items.flatMap((item) =>
+          (item.variants ?? [item]).map((entry) => ({
+            item: { ...entry, icon: entry.icon || category.icon },
+            label: entry.fullLabel || entry.label,
+            where: [category.title, section.title].filter(Boolean).join(' · '),
+          }))
+        )
+      )
+    ),
+
+    // Every checkable item in each category (used for header badges).
+    categoryItems: Object.fromEntries(
+      inventory.map((category) => [
+        category.id,
+        category.items.flatMap((item) => item.variants ?? [item]),
+      ])
+    ),
+
+    // Full flavor list for each product (used for its low / out badges).
+    groupFlavors: Object.fromEntries(
+      inventory.flatMap((category) =>
+        category.items
+          .filter((item) => item.variants)
+          .map((item) => [item.id, item.variants])
+      )
+    ),
+
+    searchIndex: buildSearchIndex(inventory),
+  };
+}
 
 const categoryIcons = {
   drinks: CupSoda,
@@ -591,6 +623,100 @@ function ManagerAlerts() {
   );
 }
 
+// Popup for keeping an added item on the list for future ordering.
+const DESTINATION_GROUPS = LIST_DESTINATIONS.reduce((groups, dest) => {
+  const last = groups[groups.length - 1];
+  if (last && last.title === dest.categoryTitle) last.options.push(dest);
+  else groups.push({ title: dest.categoryTitle, options: [dest] });
+  return groups;
+}, []);
+
+function KeepOnListDialog({ item, busy, onConfirm, onCancel }) {
+  const [destination, setDestination] = useState(
+    LIST_DESTINATIONS.find((d) => d.categoryId === 'misc')?.value ||
+      LIST_DESTINATIONS[0].value
+  );
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === 'Escape' && !busy) onCancel();
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onCancel]);
+
+  const chosen = LIST_DESTINATIONS.find((d) => d.value === destination);
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <form
+        className="confirm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="keep-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onConfirm(chosen.categoryId, chosen.sectionId);
+        }}
+      >
+        <div className="modal-icon modal-icon-keep">
+          <ListPlus size={22} />
+        </div>
+
+        <h2 id="keep-title">Keep “{item.label}” on the list?</h2>
+
+        <p>
+          It’ll become a regular item on every device, ready for future
+          ordering. Its current Low / Out mark comes with it.
+        </p>
+
+        <label className="keep-label" htmlFor="keep-destination">
+          Where does it belong?
+        </label>
+
+        <select
+          id="keep-destination"
+          className="keep-select"
+          value={destination}
+          onChange={(event) => setDestination(event.target.value)}
+          disabled={busy}
+        >
+          {DESTINATION_GROUPS.map((group) => (
+            <optgroup key={group.title} label={group.title}>
+              {group.options.map((dest) => (
+                <option key={dest.value} value={dest.value}>
+                  {dest.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+
+          <button type="submit" className="keep-confirm" disabled={busy}>
+            {busy ? 'Adding…' : 'Add to list'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 // Confirmation popup for resetting every item.
 function ConfirmReset({ count, customCount, busy, onConfirm, onCancel }) {
   useEffect(() => {
@@ -776,6 +902,77 @@ export default function App() {
     }
   }, [customItems]);
 
+  // Items staff kept on the list ("Keep on list"), shared on every device.
+  const [listItems, setListItems] = useState(() =>
+    firebaseConfigured ? [] : readLocalListItems()
+  );
+
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      const onStorage = (event) => {
+        if (event.key === LIST_KEY) {
+          setListItems(readLocalListItems());
+        }
+      };
+
+      window.addEventListener('storage', onStorage);
+
+      return () => {
+        window.removeEventListener('storage', onStorage);
+      };
+    }
+
+    return onSnapshot(
+      collection(db, LIST_ITEMS_COLLECTION),
+      (snapshot) => {
+        const next = [];
+
+        snapshot.forEach((document) => {
+          const data = document.data();
+
+          if (
+            typeof data.label !== 'string' ||
+            typeof data.categoryId !== 'string'
+          ) {
+            return;
+          }
+
+          next.push({
+            id: document.id,
+            label: data.label,
+            categoryId: data.categoryId,
+            sectionId: data.sectionId || '',
+            createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
+          });
+        });
+
+        next.sort((a, b) => a.createdAt - b.createdAt);
+        setListItems(next);
+      },
+      (error) => {
+        setSyncError(
+          error.code === 'permission-denied'
+            ? 'Access denied for kept items. Update your Firestore Security Rules.'
+            : 'Could not load kept items. Check your connection.'
+        );
+      }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      try {
+        localStorage.setItem(LIST_KEY, JSON.stringify(listItems));
+      } catch {
+        // Storage unavailable — ignore.
+      }
+    }
+  }, [listItems]);
+
+  // The full list: fixed inventory plus kept items, and its lookups.
+  const inventory = useMemo(() => buildInventory(listItems), [listItems]);
+  const idx = useMemo(() => deriveIndexes(inventory), [inventory]);
+
   // Listen for stock updates.
   useEffect(() => {
     if (!firebaseConfigured) {
@@ -835,7 +1032,7 @@ export default function App() {
     const data = { low: 0, out: 0 };
 
     const all = [
-      ...ALL_ITEMS.map((item) => statuses[item.id]),
+      ...idx.allItems.map((item) => statuses[item.id]),
       ...customItems.map((item) => item.status),
     ];
 
@@ -846,7 +1043,7 @@ export default function App() {
     }
 
     return data;
-  }, [statuses, customItems]);
+  }, [statuses, customItems, idx]);
 
   // Search and filter inventory (flavors are matched individually).
   const visibleCategories = useMemo(() => {
@@ -872,7 +1069,7 @@ export default function App() {
         return itemMatch && statusOk(item) ? [item] : [];
       });
 
-    return INVENTORY.map((category) => {
+    return inventory.map((category) => {
       const categoryMatch = !query || has(category.title);
 
       const sections = category.sections
@@ -891,7 +1088,7 @@ export default function App() {
         items: sections.flatMap((section) => section.items),
       };
     }).filter((category) => category.items.length > 0);
-  }, [search, filter, statuses]);
+  }, [search, filter, statuses, inventory]);
 
   // Added items (not on the fixed list), filtered by search and Low / Out.
   const visibleCustomItems = useMemo(() => {
@@ -974,6 +1171,19 @@ export default function App() {
             disabled={disabled}
             onChoose={chooseStatus}
           />
+
+          {item.userAdded && (
+            <button
+              type="button"
+              className="remove-button"
+              aria-label={`Remove ${item.label} from the list`}
+              title="Remove from the list"
+              disabled={disabled}
+              onClick={() => removeFromList(item)}
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
         </div>
       </li>
     );
@@ -982,7 +1192,7 @@ export default function App() {
   // A product with a dropdown of flavors.
   function renderGroup(item, fallback, variantWord = 'flavors') {
     const open = forceOpen || expanded.has(item.id);
-    const allFlavors = GROUP_FLAVORS[item.id];
+    const allFlavors = idx.groupFlavors[item.id];
     const low = allFlavors.filter((f) => statuses[f.id] === 'low').length;
     const out = allFlavors.filter((f) => statuses[f.id] === 'out').length;
     const panelId = `flavors-${item.id}`;
@@ -1041,7 +1251,7 @@ export default function App() {
     const CategoryIcon = categoryIcons[category.id] || Tag;
     const open = forceOpen || openCategories.has(category.id);
     const panelId = `category-panel-${category.id}`;
-    const allStatuses = CATEGORY_ITEMS[category.id].map(
+    const allStatuses = idx.categoryItems[category.id].map(
       (item) => statuses[item.id]
     );
     const low = allStatuses.filter((s) => s === 'low').length;
@@ -1112,7 +1322,7 @@ export default function App() {
   const orderList = useMemo(() => {
     const result = { out: [], low: [] };
 
-    for (const entry of ORDER_ITEMS) {
+    for (const entry of idx.orderItems) {
       const status = statuses[entry.item.id];
       if (status === 'out' || status === 'low') result[status].push(entry);
     }
@@ -1128,7 +1338,7 @@ export default function App() {
     }
 
     return result;
-  }, [statuses, customItems]);
+  }, [statuses, customItems, idx]);
 
   // An added item: same Low / Out toggles, plus a remove button.
   function renderCustomRow(item) {
@@ -1167,6 +1377,17 @@ export default function App() {
             disabled={disabled}
             onChoose={toggleCustomStatus}
           />
+
+          <button
+            type="button"
+            className="keep-button"
+            title="Keep on the list for future ordering"
+            disabled={disabled}
+            onClick={() => setKeepTarget(item)}
+          >
+            <ListPlus size={15} />
+            <span>Keep</span>
+          </button>
 
           <button
             type="button"
@@ -1210,7 +1431,7 @@ export default function App() {
 
     if (!label) return { ok: false };
 
-    if (KNOWN_LABELS.has(label.toLowerCase())) {
+    if (idx.knownLabels.has(label.toLowerCase())) {
       return {
         ok: false,
         message: `“${label}” is already on the list. Search for it above.`,
@@ -1284,6 +1505,106 @@ export default function App() {
     );
   }
 
+  // "Keep on list": turn an added item into a permanent list item.
+  const [keepTarget, setKeepTarget] = useState(null);
+  const [keeping, setKeeping] = useState(false);
+
+  async function keepOnList(item, categoryId, sectionId) {
+    const label = item.label;
+
+    if (idx.knownLabels.has(label.toLowerCase())) {
+      setSyncError(`“${label}” is already on the list.`);
+      setKeepTarget(null);
+      return;
+    }
+
+    setKeeping(true);
+    setSyncError('');
+
+    try {
+      let newId;
+
+      if (!firebaseConfigured) {
+        newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setListItems((previous) => [
+          ...previous,
+          { id: newId, label, categoryId, sectionId, createdAt: Date.now() },
+        ]);
+        if (item.status) {
+          setStatuses((previous) => ({
+            ...previous,
+            [listItemId(newId)]: item.status,
+          }));
+        }
+        setCustomItems((previous) =>
+          previous.filter((entry) => entry.id !== item.id)
+        );
+      } else {
+        // One atomic write: create the list item, carry over its mark,
+        // and remove the one-off request.
+        const ref = doc(collection(db, LIST_ITEMS_COLLECTION));
+        newId = ref.id;
+
+        const batch = writeBatch(db);
+        batch.set(ref, {
+          label,
+          categoryId,
+          sectionId,
+          createdAt: serverTimestamp(),
+        });
+        if (item.status) {
+          batch.set(doc(db, COLLECTION_NAME, listItemId(newId)), {
+            status: item.status,
+            label,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        batch.delete(doc(db, CUSTOM_COLLECTION, item.id));
+        await batch.commit();
+      }
+
+      setKeepTarget(null);
+
+      // Show it in its new home.
+      setOpenCategories((previous) => new Set(previous).add(categoryId));
+      setFlash({ id: `item-${listItemId(newId)}`, n: Date.now() });
+    } catch {
+      setSyncError(
+        'Could not add that item to the list. Try again or check your connection.'
+      );
+    } finally {
+      setKeeping(false);
+    }
+  }
+
+  async function removeFromList(item) {
+    const ok = window.confirm(
+      `Remove “${item.label}” from the list? Its Low / Out mark will be cleared too.`
+    );
+    if (!ok) return;
+
+    if (!firebaseConfigured) {
+      setListItems((previous) =>
+        previous.filter((entry) => entry.id !== item.listDocId)
+      );
+      setStatuses((previous) => {
+        const next = { ...previous };
+        delete next[item.id];
+        return next;
+      });
+      return;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, LIST_ITEMS_COLLECTION, item.listDocId));
+      batch.delete(doc(db, COLLECTION_NAME, item.id));
+      await batch.commit();
+    } catch {
+      setSyncError('Could not remove that item. Try again or check your connection.');
+    }
+  }
+
   async function removeCustomItem(id) {
     if (resetting) return;
 
@@ -1314,8 +1635,8 @@ export default function App() {
   }
 
   const suggestions = useMemo(
-    () => findSuggestions(search, customItems),
-    [search, customItems]
+    () => findSuggestions(search, customItems, idx.searchIndex),
+    [search, customItems, idx]
   );
 
   const showSuggestions = suggestOpen && search.trim().length > 0;
@@ -1441,7 +1762,7 @@ export default function App() {
       if (newStatus) {
         await setDoc(ref, {
           status: newStatus,
-          label: ITEM_LABELS[itemId] || itemId,
+          label: idx.itemLabels[itemId] || itemId,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -1823,6 +2144,17 @@ export default function App() {
           </span>
         </footer>
       </main>
+
+      {keepTarget && (
+        <KeepOnListDialog
+          item={keepTarget}
+          busy={keeping}
+          onConfirm={(categoryId, sectionId) =>
+            keepOnList(keepTarget, categoryId, sectionId)
+          }
+          onCancel={() => setKeepTarget(null)}
+        />
+      )}
 
       {showReset && (
         <ConfirmReset

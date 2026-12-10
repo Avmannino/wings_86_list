@@ -21,7 +21,11 @@ import { cert, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { sendNotification, setVapidDetails } from 'web-push';
 
-import { ALL_ITEMS } from '../src/data/inventory.js';
+import {
+  LIST_ITEMS_COLLECTION,
+  buildInventory,
+  leafItems,
+} from '../src/data/listItems.js';
 
 const SITE_URL = 'https://avmannino.github.io/wings_86_list/';
 
@@ -86,10 +90,23 @@ function listLine(icon, label, names) {
 
 // Everything currently marked, in the same order as the list on the site.
 async function currentlyMarked() {
-  const [statusSnap, customSnap] = await Promise.all([
+  const [statusSnap, customSnap, listSnap] = await Promise.all([
     db.collection(STATUSES).get(),
     db.collection(CUSTOM_ITEMS).orderBy('createdAt').get(),
+    db.collection(LIST_ITEMS_COLLECTION).orderBy('createdAt').get(),
   ]);
+
+  // The full list: fixed inventory plus items staff kept on it.
+  const allItems = leafItems(
+    buildInventory(
+      listSnap.docs.map((doc) => ({
+        id: doc.id,
+        label: doc.get('label'),
+        categoryId: doc.get('categoryId'),
+        sectionId: doc.get('sectionId') || '',
+      }))
+    )
+  );
 
   const statusById = new Map(
     statusSnap.docs.map((doc) => [doc.id, doc.get('status')])
@@ -103,7 +120,7 @@ async function currentlyMarked() {
   };
 
   // Only items still on the list (ignores marks left on removed items).
-  for (const item of ALL_ITEMS) {
+  for (const item of allItems) {
     add(statusById.get(item.id), item.fullLabel || item.label);
   }
 

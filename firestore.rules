@@ -76,6 +76,32 @@ service cloud.firestore {
       allow delete: if true;
     }
 
+    // Items staff chose to keep on the list ("Keep on list").
+    // Can be added or removed from the app, but never edited in place.
+    match /wings86ListItems/{itemId} {
+
+      allow read: if true;
+
+      allow create: if request.resource.data.keys().hasOnly([
+          'label',
+          'categoryId',
+          'sectionId',
+          'createdAt'
+        ])
+        && request.resource.data.label is string
+        && request.resource.data.label.size() > 0
+        && request.resource.data.label.size() <= 80
+        && request.resource.data.categoryId is string
+        && request.resource.data.categoryId.size() <= 40
+        && request.resource.data.sectionId is string
+        && request.resource.data.sectionId.size() <= 60
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if true;
+    }
+
     // wings86Meta (alert bookkeeping) has no rule, so only the
     // alert job can use it.
   }
