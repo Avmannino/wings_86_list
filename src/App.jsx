@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Ban,
@@ -83,6 +83,127 @@ const KNOWN_LABELS = new Set(
 // Every checkable item in each category (used for header badges).
 // Every checkable item with its full name and where it sits on the list,
 // in site order — used by the "Needs ordering" summary.
+// ---------- Search suggestions ----------
+
+// Lowercase, strip accents (jalapeño → jalapeno), straighten quotes/dashes.
+// Keeps the same length so match positions line up with the original text.
+function normalize(text) {
+  return (text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[’‘]/g, "'")
+    .replace(/[–—]/g, '-');
+}
+
+// Everything you can jump to: products with flavors, flavors, and items.
+const SEARCH_INDEX = INVENTORY.flatMap((category) =>
+  category.sections.flatMap((section) => {
+    const where = [category.title, section.title].filter(Boolean).join(' · ');
+
+    return section.items.flatMap((item) => {
+      if (!item.variants) {
+        return [{
+          kind: 'item',
+          id: item.id,
+          label: item.label,
+          where,
+          categoryId: category.id,
+          groupId: null,
+          item: { ...item, icon: item.icon || category.icon },
+        }];
+      }
+
+      return [
+        {
+          kind: 'group',
+          id: item.id,
+          label: item.label,
+          where: `${item.variants.length} ${category.variantWord || 'flavors'} · ${where}`,
+          categoryId: category.id,
+          groupId: item.id,
+          item: { ...item, icon: item.icon || category.icon },
+        },
+        ...item.variants.map((variant) => ({
+          kind: 'item',
+          id: variant.id,
+          label: variant.fullLabel,
+          where,
+          categoryId: category.id,
+          groupId: item.id,
+          item: { ...variant, icon: variant.icon || category.icon },
+        })),
+      ];
+    });
+  })
+).map((entry, order) => ({
+  ...entry,
+  order,
+  key: normalize(entry.label),
+  whereKey: normalize(entry.where),
+}));
+
+function matchScore(entry, query) {
+  const { key } = entry;
+  let score = 0;
+
+  if (key.startsWith(query)) score = 100;
+  else if (key.split(/[\s\-&,()/]+/).some((word) => word.startsWith(query))) score = 80;
+  else if (key.includes(query)) score = 60;
+  else {
+    const words = query.split(/\s+/).filter(Boolean);
+    if (words.length > 1 && words.every((word) => key.includes(word))) score = 50;
+    else if (entry.whereKey.includes(query)) score = 15;
+  }
+
+  // Show "Gatorade (8 flavors)" ahead of its individual flavors.
+  return score && entry.kind === 'group' ? score + 5 : score;
+}
+
+function findSuggestions(query, customItems, limit = 8) {
+  const q = normalize(query).trim();
+  if (!q) return [];
+
+  const custom = customItems.map((item, i) => ({
+    kind: 'custom',
+    id: item.id,
+    label: item.label,
+    where: 'Added item',
+    item: { ...item, icon: '📝' },
+    order: SEARCH_INDEX.length + i,
+    key: normalize(item.label),
+    whereKey: 'added item',
+  }));
+
+  return [...SEARCH_INDEX, ...custom]
+    .map((entry) => ({ entry, score: matchScore(entry, q) }))
+    .filter(({ score }) => score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.entry.label.length - b.entry.label.length ||
+        a.entry.order - b.entry.order
+    )
+    .slice(0, limit)
+    .map(({ entry }) => entry);
+}
+
+// Bold the part of a name that matches what was typed.
+function Highlight({ text, query }) {
+  const q = normalize(query).trim();
+  const index = q ? normalize(text).indexOf(q) : -1;
+
+  if (index < 0) return text;
+
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark>{text.slice(index, index + q.length)}</mark>
+      {text.slice(index + q.length)}
+    </>
+  );
+}
+
 const ORDER_ITEMS = INVENTORY.flatMap((category) =>
   category.sections.flatMap((section) =>
     section.items.flatMap((item) =>
@@ -566,6 +687,12 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   const [pending, setPending] = useState(() => new Set());
   const [expanded, setExpanded] = useState(() => new Set());
+
+  // Search suggestions dropdown.
+  const searchRef = useRef(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [flash, setFlash] = useState(null); // { id, n } of the row to highlight
   // Category cards start closed on every load; tap a header to open one.
   const [openCategories, setOpenCategories] = useState(() => new Set());
 
@@ -814,12 +941,14 @@ export default function App() {
   function renderCheckRow(item, fallback, extraClass = '') {
     const status = statuses[item.id];
     const disabled = pending.has(item.id) || resetting;
+    const rowId = `item-${item.id}`;
 
     return (
       <li
+        id={rowId}
         className={`item-row ${extraClass} ${
           status ? `item-row-${status}` : ''
-        }`}
+        } ${flash?.id === rowId ? 'row-flash' : ''}`}
         key={item.id}
       >
         <ItemIcon item={item} fallback={fallback} />
@@ -860,7 +989,10 @@ export default function App() {
 
     return (
       <li
-        className={`group-item ${open ? 'group-open' : ''}`}
+        id={`group-${item.id}`}
+        className={`group-item ${open ? 'group-open' : ''} ${
+          flash?.id === `group-${item.id}` ? 'row-flash' : ''
+        }`}
         key={item.id}
       >
         <button
@@ -1004,9 +1136,10 @@ export default function App() {
 
     return (
       <li
+        id={`custom-${item.id}`}
         className={`item-row custom-row ${
           item.status ? `item-row-${item.status}` : ''
-        }`}
+        } ${flash?.id === `custom-${item.id}` ? 'row-flash' : ''}`}
         key={item.id}
       >
         <span className="item-icon" aria-hidden="true">
@@ -1168,6 +1301,102 @@ export default function App() {
     );
   }
 
+  // Logo / title: back to the default home view.
+  const [homeKey, setHomeKey] = useState(0);
+
+  function goHome() {
+    setSearch('');
+    setFilter('all');
+    setExpanded(new Set());
+    setOpenCategories(new Set());
+    setHomeKey((key) => key + 1); // reopens Needs ordering
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const suggestions = useMemo(
+    () => findSuggestions(search, customItems),
+    [search, customItems]
+  );
+
+  const showSuggestions = suggestOpen && search.trim().length > 0;
+
+  // Picking a suggestion: show the full list, open the item's card and
+  // dropdown, then scroll to it and highlight it.
+  function jumpTo(entry) {
+    setSuggestOpen(false);
+    setActiveIndex(-1);
+    setSearch('');
+    setFilter('all');
+
+    if (entry.categoryId) {
+      setOpenCategories((previous) => new Set(previous).add(entry.categoryId));
+    }
+
+    if (entry.groupId) {
+      setExpanded((previous) => new Set(previous).add(entry.groupId));
+    }
+
+    const rowId =
+      entry.kind === 'group'
+        ? `group-${entry.id}`
+        : entry.kind === 'custom'
+          ? `custom-${entry.id}`
+          : `item-${entry.id}`;
+
+    setFlash({ id: rowId, n: Date.now() });
+    searchRef.current?.blur();
+  }
+
+  // Scroll once the open animations finish, then fade the highlight.
+  useEffect(() => {
+    if (!flash) return undefined;
+
+    const scroll = setTimeout(() => {
+      document
+        .getElementById(flash.id)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 380);
+
+    const clear = setTimeout(() => setFlash(null), 2600);
+
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(clear);
+    };
+  }, [flash]);
+
+  // Short delay so a tap on a suggestion (phones) lands before it closes.
+  function closeSuggestionsSoon() {
+    setTimeout(() => setSuggestOpen(false), 150);
+  }
+
+  // Keep focus in the search box while clicking a suggestion.
+  function keepSearchFocus(event) {
+    event.preventDefault();
+  }
+
+  function onSearchKeyDown(event) {
+    if (event.key === 'Escape') {
+      setSuggestOpen(false);
+      return;
+    }
+
+    if (!showSuggestions || suggestions.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((i) => Math.min(suggestions.length - 1, i + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((i) => Math.max(-1, i - 1));
+    } else if (event.key === 'Enter' && activeIndex >= 0) {
+      event.preventDefault();
+      jumpTo(suggestions[activeIndex]);
+    } else if (event.key === 'Enter') {
+      setSuggestOpen(false); // keep the filtered list, just close the menu
+    }
+  }
+
   function toggleFilter(type) {
     setFilter((current) => (current === type ? 'all' : type));
   }
@@ -1270,11 +1499,17 @@ export default function App() {
       {/* TOP BAR */}
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="brand">
+          <button
+            type="button"
+            className="brand"
+            onClick={goHome}
+            title="Back to the full list"
+            aria-label="86 List home"
+          >
             <img
               className="logo-mark"
               src={wingsLogo}
-              alt="Wings Arena"
+              alt=""
               width="52"
               height="52"
             />
@@ -1285,7 +1520,7 @@ export default function App() {
               </strong>
               <span>WINGS ARENA · FRONT DESK</span>
             </div>
-          </div>
+          </button>
 
           <div className="topbar-right">
             {shouldOfferAlerts() && <ManagerAlerts />}
@@ -1339,11 +1574,29 @@ export default function App() {
             <Search size={19} />
 
             <input
+              ref={searchRef}
               type="search"
               placeholder="Search items…"
               aria-label="Search inventory"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showSuggestions}
+              aria-controls="search-suggestions"
+              aria-activedescendant={
+                showSuggestions && activeIndex >= 0
+                  ? `suggestion-${activeIndex}`
+                  : undefined
+              }
+              autoComplete="off"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setSuggestOpen(true);
+                setActiveIndex(-1);
+              }}
+              onFocus={() => setSuggestOpen(true)}
+              onBlur={closeSuggestionsSoon}
+              onKeyDown={onSearchKeyDown}
             />
 
             {search && (
@@ -1354,6 +1607,61 @@ export default function App() {
               >
                 <X size={16} />
               </button>
+            )}
+
+            {showSuggestions && (
+              <ul
+                className="suggestions"
+                id="search-suggestions"
+                role="listbox"
+                aria-label="Matching items"
+                onMouseDown={keepSearchFocus}
+              >
+                {suggestions.length === 0 ? (
+                  <li className="suggestion-empty">
+                    No matching items. Add it with the box below.
+                  </li>
+                ) : (
+                  suggestions.map((entry, i) => {
+                    const status =
+                      entry.kind === 'custom'
+                        ? entry.item.status
+                        : entry.kind === 'item'
+                          ? statuses[entry.id]
+                          : null;
+
+                    return (
+                      <li
+                        key={`${entry.kind}-${entry.id}`}
+                        id={`suggestion-${i}`}
+                        role="option"
+                        aria-selected={i === activeIndex}
+                        className={`suggestion ${
+                          i === activeIndex ? 'suggestion-active' : ''
+                        }`}
+                        onMouseEnter={() => setActiveIndex(i)}
+                        onClick={() => jumpTo(entry)}
+                      >
+                        <ItemIcon item={entry.item} fallback="📦" />
+
+                        <div className="suggestion-name">
+                          <strong>
+                            <Highlight text={entry.label} query={search} />
+                          </strong>
+                          <span>{entry.where}</span>
+                        </div>
+
+                        {status === 'low' && (
+                          <span className="mini-pill mini-low">Low</span>
+                        )}
+                        {status === 'out' && (
+                          <span className="mini-pill mini-out">Out</span>
+                        )}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
             )}
           </div>
 
@@ -1405,7 +1713,13 @@ export default function App() {
         </div>
 
         {/* QUICK-GLANCE ORDER LIST */}
-        {ready && <OrderSummary out={orderList.out} low={orderList.low} />}
+        {ready && (
+          <OrderSummary
+            key={homeKey}
+            out={orderList.out}
+            low={orderList.low}
+          />
+        )}
 
         {/* ADD AN ITEM THAT ISN'T ON THE LIST */}
         {ready && (

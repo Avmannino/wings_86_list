@@ -106,6 +106,23 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.brand:hover {
+  opacity: 0.85;
+}
+
+.brand:focus-visible {
+  outline-offset: 2px;
 }
 
 .logo-mark {
@@ -299,8 +316,121 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.search-box {
+  position: relative;
+  z-index: 25;
+}
+
 .search-box:focus-within {
   border-color: #3f5a85;
+}
+
+/* SEARCH SUGGESTIONS DROPDOWN */
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #141c2b;
+  border: 1px solid #33405a;
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.suggestion-active {
+  background: rgba(99, 168, 255, 0.12);
+}
+
+.suggestion .item-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.suggestion .item-photo {
+  padding: 2px;
+}
+
+.suggestion-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.suggestion-name strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e8edf5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-name mark {
+  background: transparent;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-underline-offset: 3px;
+}
+
+.suggestion-name span {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-empty {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Row you jumped to from a suggestion. */
+.item-row.row-flash,
+.group-item.row-flash > .group-row {
+  animation: row-flash 2.4s ease-out;
+}
+
+@keyframes row-flash {
+  0%,
+  35% {
+    background: rgba(99, 168, 255, 0.28);
+    box-shadow: inset 3px 0 0 var(--blue);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-row.row-flash,
+  .group-item.row-flash > .group-row {
+    animation: none;
+    background: rgba(99, 168, 255, 0.2);
+  }
 }
 
 .search-box input {
