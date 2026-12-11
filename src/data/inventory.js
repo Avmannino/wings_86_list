@@ -7,8 +7,9 @@
  *   STANDALONE  { id, label, note?, image?, icon? }
  *     → shown with its own Low / Out checkboxes.
  *
- *   PRODUCT WITH FLAVORS  group(id, label, [flavors], { note?, image?, icon? })
+ *   PRODUCT WITH FLAVORS  group(id, label, [flavors], { note?, image?, icon?, variantWord? })
  *     → shown as a dropdown; only the flavors have checkboxes.
+ *     variantWord changes "3 flavors" to e.g. "3 types" or "3 ingredients".
  *
  * id    = unique identifier used to save stock status
  * label = visible name (for flavors, just the flavor: "Red", "Orange")
@@ -156,6 +157,39 @@ export const INVENTORY = [
     icon: '🍪',
     sections: [
       {
+        id: 'hot-food',
+        title: 'Hot Food',
+        items: [
+          { id: 'pasta', label: 'Pasta', icon: '🍝' },
+          { id: 'bolognese-sauce', label: 'Bolognese Sauce', icon: '🥫' },
+          { id: 'pretzel-sticks', label: 'Pretzel Sticks', icon: '🥨' },
+
+          group('pam-spray', 'Pam Non-Stick Spray', [
+            { id: 'pam-saute-grill', label: 'Sauté & Grill' },
+            { id: 'pam-butter', label: 'Butter' },
+          ], { icon: '🧴', variantWord: 'types' }),
+
+          { id: 'salt', label: 'Salt', icon: '🧂' },
+          { id: 'tomato-soup', label: 'Tomato Soup', icon: '🍅' },
+
+          group('pizza', 'Pizza', [
+            { id: 'pizza-plain', label: 'Plain', icon: '🧀' },
+            { id: 'pizza-pepperoni', label: 'Pepperoni', icon: '🍕' },
+          ], { icon: '🍕', variantWord: 'types' }),
+
+          { id: 'peanut-butter', label: 'Peanut Butter', icon: '🥜' },
+          { id: 'protein-powder', label: 'Protein Powder', icon: '💪' },
+          { id: 'daily-greens', label: 'Daily Greens', note: 'Green Powder', icon: '🥬' },
+
+          group('chili', 'Chili', [
+            { id: 'chili-black-beans', label: 'Black Beans', icon: '🫘' },
+            { id: 'chili-white-beans', label: 'White Beans', icon: '🫘' },
+            { id: 'chili-seasoning', label: 'Seasoning Powder', icon: '🧂' },
+          ], { icon: '🌶️', variantWord: 'ingredients' }),
+        ],
+      },
+
+      {
         id: 'fresh',
         title: 'Fresh',
         items: [
@@ -187,6 +221,8 @@ export const INVENTORY = [
             { id: 'yoggies-strawberry', label: 'Strawberry', image: photo('yoggies-strawberry') },
             { id: 'yoggies-mixed-berry', label: 'Mixed Berry', image: photo('yoggies-mixed-berry') },
           ], { image: photo('yoggies') }),
+
+          { id: 'motts-applesauce', label: 'Mott’s Applesauce', image: photo('motts-applesauce') },
         ],
       },
 
@@ -283,14 +319,7 @@ export const INVENTORY = [
             { id: 'mms-peanut', label: 'Peanut', image: photo('mms') },
             { id: 'mms-original', label: 'Original', icon: '🍬', image: photo('mms-original') },
           ]),
-        ],
-      },
 
-      {
-        id: 'other-snacks',
-        title: 'Other Snacks',
-        items: [
-          { id: 'motts-applesauce', label: 'Mott’s Applesauce', image: photo('motts-applesauce') },
           { id: 'nutella-and-go', label: 'Nutella & GO!', image: photo('nutella-and-go') },
         ],
       },

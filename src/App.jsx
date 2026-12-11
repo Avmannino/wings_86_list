@@ -122,7 +122,7 @@ const buildSearchIndex = (inventory) => inventory.flatMap((category) =>
           kind: 'group',
           id: item.id,
           label: item.label,
-          where: `${item.variants.length} ${category.variantWord || 'flavors'} · ${where}`,
+          where: `${item.variants.length} ${item.variantWord || category.variantWord || 'flavors'} · ${where}`,
           categoryId: category.id,
           groupId: item.id,
           item: { ...item, icon: item.icon || category.icon },
@@ -1304,7 +1304,11 @@ export default function App() {
                 <ul className="item-list">
                   {section.items.map((item) =>
                     item.variants
-                      ? renderGroup(item, category.icon, category.variantWord)
+                      ? renderGroup(
+                          item,
+                          category.icon,
+                          item.variantWord || category.variantWord
+                        )
                       : renderCheckRow(item, category.icon)
                   )}
                 </ul>
