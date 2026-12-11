@@ -148,6 +148,26 @@ export const INVENTORY = [
           { id: 'whole-milk', label: 'Whole Milk', icon: '🥛', image: photo('whole-milk') },
         ],
       },
+
+      {
+        id: 'alcohol',
+        title: 'Alcohol',
+        items: [
+          group('long-drink', 'Long Drink', [
+            { id: 'long-drink-black', label: 'Black' },
+            { id: 'long-drink-white', label: 'White' },
+            { id: 'long-drink-blue', label: 'Blue' },
+          ], { icon: '🍋' }),
+
+          { id: 'miller-lite', label: 'Miller Lite', icon: '🍺' },
+          { id: 'modelo', label: 'Modelo', icon: '🍺' },
+          { id: 'labatt-blue', label: 'Labatt Blue', icon: '🍺' },
+          { id: 'athletic-upside-dawn', label: 'Athletic Upside Dawn', note: 'Golden Ale · Non-Alcoholic', icon: '🍺' },
+          { id: 'yuengling', label: 'Yuengling', icon: '🍺' },
+          { id: 'high-noon', label: 'High Noon Seltzer', icon: '🥫' },
+          { id: 'sun-cruiser', label: 'Sun Cruiser', icon: '🍹' },
+        ],
+      },
     ],
   },
 
