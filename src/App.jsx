@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -359,34 +358,18 @@ function StatusChoice({ type, selected, item, disabled, onChoose }) {
   );
 }
 
-// Form for adding an item that isn't on the fixed list.
+// Form for adding an item that isn't on the list. Submitting opens the
+// AddItemDialog (where it goes → Low or Out); the box clears once added.
 function AddItemForm({ onAdd, disabled }) {
   const [text, setText] = useState('');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
   const empty = !text.trim();
-
-  async function submit(status) {
-    if (empty || busy) return;
-
-    setBusy(true);
-    const result = await onAdd(text, status);
-    setBusy(false);
-
-    if (result.ok) {
-      setText('');
-      setMessage('');
-    } else {
-      setMessage(result.message || '');
-    }
-  }
 
   return (
     <form
       className="add-item"
       onSubmit={(event) => {
         event.preventDefault();
-        submit('low');
+        if (!empty) onAdd(text, () => setText(''));
       }}
     >
       <label className="add-item-label" htmlFor="add-item-input">
@@ -402,40 +385,187 @@ function AddItemForm({ onAdd, disabled }) {
           maxLength={CUSTOM_MAX_LENGTH}
           placeholder="Type an item, e.g. Zip ties"
           value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setMessage('');
-          }}
+          onChange={(event) => setText(event.target.value)}
         />
 
         <div className="add-item-actions">
           <button
             type="submit"
-            className="add-button add-low"
-            disabled={empty || busy || disabled}
+            className="add-button add-list"
+            disabled={empty || disabled}
           >
-            <TriangleAlert size={15} />
-            Add as Low
-          </button>
-
-          <button
-            type="button"
-            className="add-button add-out"
-            disabled={empty || busy || disabled}
-            onClick={() => submit('out')}
-          >
-            <Ban size={15} />
-            Add as Out
+            <ListPlus size={15} />
+            Add to list
           </button>
         </div>
       </div>
-
-      {message && (
-        <p className="add-item-message" role="status">
-          {message}
-        </p>
-      )}
     </form>
+  );
+}
+
+// Adding an item: 1) where it belongs, 2) Low or Out — then it's added.
+// If the name is already on the list (`existing`), it skips straight to
+// Low / Out for that item.
+function AddItemDialog({
+  label,
+  existing,
+  location,
+  busy,
+  onAdd,
+  onMarkExisting,
+  onCancel,
+}) {
+  const [step, setStep] = useState(existing ? 'status' : 'where');
+  const [destination, setDestination] = useState(
+    LIST_DESTINATIONS.find((d) => d.categoryId === 'misc')?.value ||
+      LIST_DESTINATIONS[0].value
+  );
+  useEscape(onCancel, busy);
+
+  const chosen = LIST_DESTINATIONS.find((d) => d.value === destination);
+
+  function pick(status) {
+    if (existing) onMarkExisting(status);
+    else onAdd(chosen.categoryId, chosen.sectionId, status);
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <form
+        className="confirm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setStep('status');
+        }}
+      >
+        <div className="modal-icon modal-icon-keep">
+          <ListPlus size={22} />
+        </div>
+
+        {step === 'where' ? (
+          <>
+            <p className="add-step">Step 1 of 2</p>
+            <h2 id="add-title">Where does “{label}” belong?</h2>
+
+            <label className="keep-label" htmlFor="add-destination">
+              Category
+            </label>
+
+            <select
+              id="add-destination"
+              className="keep-select"
+              value={destination}
+              onChange={(event) => setDestination(event.target.value)}
+              autoFocus
+            >
+              {DESTINATION_GROUPS.map((group) => (
+                <optgroup key={group.title} label={group.title}>
+                  {group.options.map((dest) => (
+                    <option key={dest.value} value={dest.value}>
+                      {dest.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={onCancel}
+              >
+                Cancel
+              </button>
+
+              <button type="submit" className="keep-confirm">
+                Next
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {existing ? (
+              <>
+                <h2 id="add-title">“{existing.label}” is already on the list</h2>
+                <p>
+                  It’s under <strong>{existing.where}</strong>. Is it low or
+                  out of stock?
+                </p>
+                {location && (
+                  <p className="out-check-location">
+                    <MapPin size={16} />
+                    Usually kept in: {location}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="add-step">Step 2 of 2</p>
+                <h2 id="add-title">Is “{label}” low or out of stock?</h2>
+                <p>
+                  It’ll be added to <strong>{chosen.categoryTitle}
+                  {chosen.label !== chosen.categoryTitle ? ` · ${chosen.label}` : ''}
+                  </strong> on every device.
+                </p>
+              </>
+            )}
+
+            <div className="status-picks">
+              <button
+                type="button"
+                className="status-pick status-pick-low"
+                onClick={() => pick('low')}
+                disabled={busy}
+              >
+                <TriangleAlert size={20} />
+                Low Stock
+              </button>
+
+              <button
+                type="button"
+                className="status-pick status-pick-out"
+                onClick={() => pick('out')}
+                disabled={busy}
+              >
+                <Ban size={20} />
+                Out of Stock
+              </button>
+            </div>
+
+            <div className="modal-actions">
+              {!existing && (
+                <button
+                  type="button"
+                  className="secondary-button location-clear"
+                  onClick={() => setStep('where')}
+                  disabled={busy}
+                >
+                  Back
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={onCancel}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        )}
+      </form>
+    </div>
   );
 }
 
@@ -1730,66 +1860,87 @@ export default function App() {
     }
   }
 
-  async function addCustomItem(rawLabel, status) {
-    const label = rawLabel.trim().replace(/\s+/g, ' ');
+  // ---------- Adding an item that isn't on the list ----------
+  // The add box opens a dialog: where it belongs → Low or Out. The item is
+  // then added straight to the list (stored like a kept item).
+  const [addDraft, setAddDraft] = useState(null); // { label, clear }
+  const [adding, setAdding] = useState(false);
 
-    if (!label) return { ok: false };
+  function startAdd(rawLabel, clear) {
+    const label = rawLabel
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, CUSTOM_MAX_LENGTH);
 
-    if (idx.knownLabels.has(label.toLowerCase())) {
-      const match = idx.allItems.find((item) =>
-        [item.label, item.fullLabel].some(
-          (name) => name && name.toLowerCase() === label.toLowerCase()
-        )
-      );
-      const location = match && locations[match.id];
+    if (label) setAddDraft({ label, clear });
+  }
 
-      return {
-        ok: false,
-        message: location
-          ? `“${label}” is already on the list. It’s usually kept in: ${location}.`
-          : `“${label}” is already on the list. Search for it above.`,
-      };
+  function showItem(categoryId, groupId, rowId) {
+    if (categoryId) {
+      setOpenCategories((previous) => new Set(previous).add(categoryId));
     }
-
-    // Typing an existing added item again just updates its status.
-    const existing = customItems.find(
-      (item) => item.label.toLowerCase() === label.toLowerCase()
-    );
-
-    if (existing) {
-      if (existing.status !== status) {
-        await applyCustomStatus(existing.id, status);
-      }
-      return { ok: true };
+    if (groupId) {
+      setExpanded((previous) => new Set(previous).add(groupId));
     }
+    setFlash({ id: rowId, n: Date.now() });
+  }
 
-    if (!firebaseConfigured) {
-      setCustomItems((previous) => [
-        ...previous,
-        {
-          id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          label,
-          status,
-          createdAt: Date.now(),
-        },
-      ]);
-      return { ok: true };
-    }
+  function finishAdd() {
+    addDraft?.clear();
+    setAddDraft(null);
+  }
+
+  async function addToList(label, categoryId, sectionId, status) {
+    setAdding(true);
+    setSyncError('');
 
     try {
-      setSyncError('');
-      await addDoc(collection(db, CUSTOM_COLLECTION), {
-        label,
-        status,
-        createdAt: serverTimestamp(),
-      });
-      return { ok: true };
+      let newId;
+
+      if (!firebaseConfigured) {
+        newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setListItems((previous) => [
+          ...previous,
+          { id: newId, label, categoryId, sectionId, createdAt: Date.now() },
+        ]);
+        setStatuses((previous) => ({ ...previous, [listItemId(newId)]: status }));
+      } else {
+        // One atomic write: the new list item and its Low / Out mark.
+        const ref = doc(collection(db, LIST_ITEMS_COLLECTION));
+        newId = ref.id;
+
+        const batch = writeBatch(db);
+        batch.set(ref, {
+          label,
+          categoryId,
+          sectionId,
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(db, COLLECTION_NAME, listItemId(newId)), {
+          status,
+          label,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+      }
+
+      finishAdd();
+      showItem(categoryId, null, `item-${listItemId(newId)}`);
     } catch {
-      return {
-        ok: false,
-        message: 'Could not add that item. Try again or check your connection.',
-      };
+      setSyncError('Could not add that item. Try again or check your connection.');
+    } finally {
+      setAdding(false);
     }
+  }
+
+  // The typed name is already on the list: just mark that item.
+  async function markExisting(match, status) {
+    if (statuses[match.id] !== status) {
+      await applyStatus(match.id, status);
+    }
+
+    finishAdd();
+    showItem(match.categoryId, match.groupId, `item-${match.id}`);
   }
 
   // Ask "did you check?" before marking an item with a location as Out.
@@ -2449,7 +2600,7 @@ export default function App() {
         {/* ADD AN ITEM THAT ISN'T ON THE LIST */}
         {ready && (
           <section className="add-card" aria-label="Add an item that isn’t on the list">
-            <AddItemForm onAdd={addCustomItem} disabled={resetting} />
+            <AddItemForm onAdd={startAdd} disabled={resetting || adding} />
 
             {visibleCustomItems.length > 0 && (
               <ul className="item-list">
@@ -2548,6 +2699,24 @@ export default function App() {
           </span>
         </footer>
       </main>
+
+      {addDraft && (() => {
+        const match = findListMatch(addDraft.label);
+
+        return (
+          <AddItemDialog
+            label={addDraft.label}
+            existing={match}
+            location={match ? locations[match.id] : undefined}
+            busy={adding}
+            onAdd={(categoryId, sectionId, status) =>
+              addToList(addDraft.label, categoryId, sectionId, status)
+            }
+            onMarkExisting={(status) => markExisting(match, status)}
+            onCancel={() => setAddDraft(null)}
+          />
+        );
+      })()}
 
       {locationTarget && (
         <LocationDialog
