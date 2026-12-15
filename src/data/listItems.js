@@ -1,5 +1,5 @@
 /**
- * Items staff added to the list from the page with "Keep on list".
+ * Items staff added to the list from the page with "Add to list".
  *
  * They're stored in the Firestore collection `wings86ListItems` as
  * { label, categoryId, sectionId } and merged into the fixed INVENTORY at
@@ -14,7 +14,7 @@ export function listItemId(docId) {
   return `user-${docId}`;
 }
 
-// Every place a kept item can go (one per category / sub-group).
+// Every place an added item can go (one per category / sub-group).
 export const LIST_DESTINATIONS = INVENTORY.flatMap((category) =>
   category.sections.map((section) => ({
     value: `${category.id}|${section.id}`,

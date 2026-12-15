@@ -31,7 +31,6 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
-  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -54,24 +53,13 @@ import {
 const STORAGE_KEY = 'wings-86-list-statuses-v1';
 const COLLECTION_NAME = 'wings86Statuses';
 
-// Items staff add with "Add an item" (not part of the fixed inventory).
-const CUSTOM_KEY = 'wings-86-list-custom-items-v1';
-const CUSTOM_COLLECTION = 'wings86CustomItems';
-const CUSTOM_MAX_LENGTH = 80;
+// One-off requests saved by older versions of this page. Nothing creates
+// them any more; any that turn up are moved onto the list automatically.
+const OLD_REQUESTS_COLLECTION = 'wings86CustomItems';
 
-function readLocalCustomItems() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]');
+const ITEM_MAX_LENGTH = 80;
 
-    return Array.isArray(raw)
-      ? raw.filter((item) => item && typeof item.label === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-// "Where it's kept" notes, keyed by item ID (`custom-<id>` for added items).
+// "Where it's kept" notes, keyed by item ID.
 const LOCATIONS_COLLECTION = 'wings86Locations';
 const LOCATIONS_KEY = 'wings-86-list-locations-v1';
 const LOCATION_MAX_LENGTH = 120;
@@ -85,7 +73,7 @@ function readLocalLocations() {
   }
 }
 
-// Items kept on the list with "Keep on list" (browser-only preview mode).
+// Items staff added to the list (browser-only preview mode).
 const LIST_KEY = 'wings-86-list-kept-items-v1';
 
 function readLocalListItems() {
@@ -177,22 +165,11 @@ function matchScore(entry, query) {
   return score && entry.kind === 'group' ? score + 5 : score;
 }
 
-function findSuggestions(query, customItems, searchIndex, limit = 8) {
+function findSuggestions(query, searchIndex, limit = 8) {
   const q = normalize(query).trim();
   if (!q) return [];
 
-  const custom = customItems.map((item, i) => ({
-    kind: 'custom',
-    id: item.id,
-    label: item.label,
-    where: 'Added item',
-    item: { ...item, icon: '📝' },
-    order: searchIndex.length + i,
-    key: normalize(item.label),
-    whereKey: 'added item',
-  }));
-
-  return [...searchIndex, ...custom]
+  return searchIndex
     .map((entry) => ({ entry, score: matchScore(entry, q) }))
     .filter(({ score }) => score > 0)
     .sort(
@@ -382,7 +359,7 @@ function AddItemForm({ onAdd, disabled }) {
           className="add-item-input"
           type="text"
           autoComplete="off"
-          maxLength={CUSTOM_MAX_LENGTH}
+          maxLength={ITEM_MAX_LENGTH}
           placeholder="Type an item, e.g. Zip ties"
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -774,118 +751,13 @@ function ManagerAlerts() {
   );
 }
 
-// Popup for keeping an added item on the list for future ordering.
+// Categories and sub-groups for the "Where does it belong?" picker.
 const DESTINATION_GROUPS = LIST_DESTINATIONS.reduce((groups, dest) => {
   const last = groups[groups.length - 1];
   if (last && last.title === dest.categoryTitle) last.options.push(dest);
   else groups.push({ title: dest.categoryTitle, options: [dest] });
   return groups;
 }, []);
-
-// `existing` is set when an item with the same name is already on the list:
-// then Keep moves the request onto that item instead of adding a new one.
-function KeepOnListDialog({ item, existing, busy, onConfirm, onCancel }) {
-  const [destination, setDestination] = useState(
-    LIST_DESTINATIONS.find((d) => d.categoryId === 'misc')?.value ||
-      LIST_DESTINATIONS[0].value
-  );
-
-  useEffect(() => {
-    function onKeyDown(event) {
-      if (event.key === 'Escape' && !busy) onCancel();
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, onCancel]);
-
-  const chosen = LIST_DESTINATIONS.find((d) => d.value === destination);
-
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onCancel();
-      }}
-    >
-      <form
-        className="confirm-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="keep-title"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onConfirm(chosen.categoryId, chosen.sectionId);
-        }}
-      >
-        <div className="modal-icon modal-icon-keep">
-          <ListPlus size={22} />
-        </div>
-
-        {existing ? (
-          <>
-            <h2 id="keep-title">“{existing.label}” is already on the list</h2>
-
-            <p>
-              It’s under <strong>{existing.where}</strong>.{' '}
-              {item.status
-                ? `This will mark it ${
-                    item.status === 'out' ? 'Out of Stock' : 'Low Stock'
-                  } there and remove this request.`
-                : 'This will remove this request and show you the item.'}
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 id="keep-title">Keep “{item.label}” on the list?</h2>
-
-            <p>
-              It’ll become a regular item on every device, ready for future
-              ordering. Its current Low / Out mark comes with it.
-            </p>
-
-            <label className="keep-label" htmlFor="keep-destination">
-              Where does it belong?
-            </label>
-
-            <select
-              id="keep-destination"
-              className="keep-select"
-              value={destination}
-              onChange={(event) => setDestination(event.target.value)}
-              disabled={busy}
-            >
-              {DESTINATION_GROUPS.map((group) => (
-                <optgroup key={group.title} label={group.title}>
-                  {group.options.map((dest) => (
-                    <option key={dest.value} value={dest.value}>
-                      {dest.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </>
-        )}
-
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={onCancel}
-            disabled={busy}
-          >
-            Cancel
-          </button>
-
-          <button type="submit" className="keep-confirm" disabled={busy}>
-            {busy ? 'Saving…' : existing ? 'Move it there' : 'Add to list'}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 // Close a popup with Escape (unless it's busy saving).
 function useEscape(onCancel, busy) {
@@ -1038,7 +910,7 @@ function ConfirmOutDialog({ label, location, onConfirm, onCancel }) {
 }
 
 // Confirmation popup for resetting every item.
-function ConfirmReset({ count, customCount, busy, onConfirm, onCancel }) {
+function ConfirmReset({ count, busy, onConfirm, onCancel }) {
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !busy) {
@@ -1081,15 +953,6 @@ function ConfirmReset({ count, customCount, busy, onConfirm, onCancel }) {
             all {count} marked {count === 1 ? 'item' : 'items'}
           </strong>
           , including items hidden by your current search or filter.
-          {customCount > 0 && (
-            <>
-              {' '}It will also remove{' '}
-              <strong>
-                {customCount} added {customCount === 1 ? 'item' : 'items'}
-              </strong>
-              .
-            </>
-          )}
           {firebaseConfigured
             ? ' The reset will appear on every connected computer.'
             : ' This reset affects this browser only.'}
@@ -1157,72 +1020,29 @@ export default function App() {
   }
   const [showReset, setShowReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [customItems, setCustomItems] = useState(() =>
-    firebaseConfigured ? [] : readLocalCustomItems()
-  );
 
-  // Listen for items added with "Add an item".
+  // Requests saved by older versions of this page (see the move below).
+  const [oldRequests, setOldRequests] = useState([]);
+  const movedRequests = useRef(new Set());
+
   useEffect(() => {
-    if (!firebaseConfigured) {
-      const onStorage = (event) => {
-        if (event.key === CUSTOM_KEY) {
-          setCustomItems(readLocalCustomItems());
-        }
-      };
-
-      window.addEventListener('storage', onStorage);
-
-      return () => {
-        window.removeEventListener('storage', onStorage);
-      };
-    }
+    if (!firebaseConfigured) return undefined;
 
     return onSnapshot(
-      collection(db, CUSTOM_COLLECTION),
+      collection(db, OLD_REQUESTS_COLLECTION),
       (snapshot) => {
-        const next = [];
-
-        snapshot.forEach((document) => {
-          const data = document.data();
-
-          if (typeof data.label !== 'string') return;
-
-          next.push({
-            id: document.id,
-            label: data.label,
-            status:
-              data.status === 'low' || data.status === 'out'
-                ? data.status
-                : null,
-            createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
-          });
-        });
-
-        next.sort((a, b) => a.createdAt - b.createdAt);
-        setCustomItems(next);
-      },
-      (error) => {
-        setSyncError(
-          error.code === 'permission-denied'
-            ? 'Access denied for added items. Update your Firestore Security Rules.'
-            : 'Could not load added items. Check your connection.'
+        setOldRequests(
+          snapshot.docs
+            .map((document) => ({ id: document.id, ...document.data() }))
+            .filter((request) => typeof request.label === 'string')
         );
-      }
+      },
+      () => {} // Nothing to move if they can't be read.
     );
   }, []);
 
-  // Save browser-only added items in local preview mode.
-  useEffect(() => {
-    if (!firebaseConfigured) {
-      try {
-        localStorage.setItem(CUSTOM_KEY, JSON.stringify(customItems));
-      } catch {
-        // Storage unavailable — ignore.
-      }
-    }
-  }, [customItems]);
-
-  // Items staff kept on the list ("Keep on list"), shared on every device.
+  // Items staff added to the list, shared on every device.
+  const [listReady, setListReady] = useState(false);
   const [listItems, setListItems] = useState(() =>
     firebaseConfigured ? [] : readLocalListItems()
   );
@@ -1268,12 +1088,13 @@ export default function App() {
 
         next.sort((a, b) => a.createdAt - b.createdAt);
         setListItems(next);
+        setListReady(true);
       },
       (error) => {
         setSyncError(
           error.code === 'permission-denied'
-            ? 'Access denied for kept items. Update your Firestore Security Rules.'
-            : 'Could not load kept items. Check your connection.'
+            ? 'Access denied for added items. Update your Firestore Security Rules.'
+            : 'Could not load added items. Check your connection.'
         );
       }
     );
@@ -1299,7 +1120,7 @@ export default function App() {
   );
   const [locationTarget, setLocationTarget] = useState(null); // { key, label }
   const [savingLocation, setSavingLocation] = useState(false);
-  const [outCheck, setOutCheck] = useState(null); // { kind, id, label, location }
+  const [outCheck, setOutCheck] = useState(null); // { id, label, location }
 
   useEffect(() => {
     if (!firebaseConfigured) {
@@ -1478,19 +1299,16 @@ export default function App() {
   const counts = useMemo(() => {
     const data = { low: 0, out: 0 };
 
-    const all = [
-      ...idx.allItems.map((item) => statuses[item.id]),
-      ...customItems.map((item) => item.status),
-    ];
+    for (const item of idx.allItems) {
+      const status = statuses[item.id];
 
-    for (const status of all) {
       if (status === 'low' || status === 'out') {
         data[status]++;
       }
     }
 
     return data;
-  }, [statuses, customItems, idx]);
+  }, [statuses, idx]);
 
   // Search and filter inventory (flavors are matched individually).
   const visibleCategories = useMemo(() => {
@@ -1536,17 +1354,6 @@ export default function App() {
       };
     }).filter((category) => category.items.length > 0);
   }, [search, filter, statuses, inventory]);
-
-  // Added items (not on the fixed list), filtered by search and Low / Out.
-  const visibleCustomItems = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return customItems.filter(
-      (item) =>
-        (!query || item.label.toLowerCase().includes(query)) &&
-        (filter === 'all' || item.status === filter)
-    );
-  }, [customItems, search, filter]);
 
   // Split cards into two balanced columns so opening a dropdown
   // never moves cards from one column to the other.
@@ -1769,110 +1576,22 @@ export default function App() {
       }
     }
 
-    for (const item of customItems) {
-      if (item.status === 'out' || item.status === 'low') {
-        result[item.status].push({
-          item: { ...item, icon: '📝' },
-          label: item.label,
-          where: 'Added item',
-          location: locations[`custom-${item.id}`],
-        });
-      }
-    }
-
     return result;
-  }, [statuses, customItems, idx, locations]);
-
-  // An added item: same Low / Out toggles, plus "Keep on list".
-  // There's no remove button; Keep or Reset All clears it.
-  function renderCustomRow(item) {
-    const disabled = pending.has(`custom:${item.id}`) || resetting;
-
-    return (
-      <li
-        id={`custom-${item.id}`}
-        className={`item-row custom-row ${
-          item.status ? `item-row-${item.status}` : ''
-        } ${flash?.id === `custom-${item.id}` ? 'row-flash' : ''}`}
-        key={item.id}
-      >
-        <span className="item-icon" aria-hidden="true">
-          📝
-        </span>
-
-        <div className="item-name">
-          <strong>{item.label}</strong>
-          <span>Added item</span>
-          {renderLocation(`custom-${item.id}`, item.label)}
-        </div>
-
-        <div className="choices">
-          <StatusChoice
-            item={item}
-            type="low"
-            selected={item.status === 'low'}
-            disabled={disabled}
-            onChoose={toggleCustomStatus}
-          />
-
-          <StatusChoice
-            item={item}
-            type="out"
-            selected={item.status === 'out'}
-            disabled={disabled}
-            onChoose={toggleCustomStatus}
-          />
-
-          <button
-            type="button"
-            className="keep-button"
-            title="Keep on the list for future ordering"
-            disabled={disabled}
-            onClick={() => setKeepTarget(item)}
-          >
-            <ListPlus size={15} />
-            <span>Keep</span>
-          </button>
-        </div>
-      </li>
-    );
-  }
-
-  // Run a Firestore write for an added item, tracking it as pending.
-  async function withCustomPending(id, work, errorMessage) {
-    const key = `custom:${id}`;
-
-    if (pending.has(key)) return;
-
-    setPending((previous) => new Set(previous).add(key));
-    setSyncError('');
-
-    try {
-      await work();
-    } catch {
-      setSyncError(errorMessage);
-    } finally {
-      setPending((previous) => {
-        const next = new Set(previous);
-        next.delete(key);
-        return next;
-      });
-    }
-  }
+  }, [statuses, idx, locations]);
 
   // ---------- Adding an item that isn't on the list ----------
   // The add box opens a dialog: where it belongs → Low or Out. The item is
-  // then added straight to the list (stored like a kept item).
-  const [addDraft, setAddDraft] = useState(null); // { label, clear }
+  // then added straight to the list.
+  const [addDraft, setAddDraft] = useState(null); // { label, clear, match }
   const [adding, setAdding] = useState(false);
 
   function startAdd(rawLabel, clear) {
     const label = rawLabel
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, CUSTOM_MAX_LENGTH);
+      .slice(0, ITEM_MAX_LENGTH);
 
-    if (label) setAddDraft({ label, clear });
+    if (label) setAddDraft({ label, clear, match: findListMatch(label) });
   }
 
   function showItem(categoryId, groupId, rowId) {
@@ -1943,51 +1662,7 @@ export default function App() {
     showItem(match.categoryId, match.groupId, `item-${match.id}`);
   }
 
-  // Ask "did you check?" before marking an item with a location as Out.
-  function toggleCustomStatus(id, choice) {
-    const item = customItems.find((entry) => entry.id === id);
-    const location = locations[`custom-${id}`];
-
-    if (item && choice === 'out' && item.status !== 'out' && location) {
-      setOutCheck({ kind: 'custom', id, label: item.label, location });
-      return;
-    }
-
-    applyCustomStatus(id, choice);
-  }
-
-  async function applyCustomStatus(id, choice) {
-    const item = customItems.find((entry) => entry.id === id);
-    if (!item || resetting) return;
-
-    const newStatus = item.status === choice ? null : choice;
-
-    if (!firebaseConfigured) {
-      setCustomItems((previous) =>
-        previous.map((entry) =>
-          entry.id === id ? { ...entry, status: newStatus } : entry
-        )
-      );
-      return;
-    }
-
-    await withCustomPending(
-      id,
-      () =>
-        updateDoc(doc(db, CUSTOM_COLLECTION, id), {
-          status: newStatus,
-          updatedAt: serverTimestamp(),
-        }),
-      'Could not update that item. Try again or check your connection.'
-    );
-  }
-
-  // "Keep on list": turn an added item into a permanent list item.
-  const [keepTarget, setKeepTarget] = useState(null);
-  const [keeping, setKeeping] = useState(false);
-
-  // The list item with the same name as an added item, if there is one,
-  // plus where it sits (for the Keep dialog and for jumping to it).
+  // The list item with this name, if there is one, plus where it sits.
   function findListMatch(label) {
     const name = label.trim().toLowerCase();
     const match = idx.allItems.find((entry) =>
@@ -2011,154 +1686,50 @@ export default function App() {
     };
   }
 
-  // Keep on an item that's already on the list: move the request's mark
-  // (and location) onto the existing item and remove the request.
-  async function mergeIntoExisting(item, match) {
-    const location = locations[`custom-${item.id}`];
-    const moveLocation = location && !locations[match.id];
+  // A page left open on an older version can still save a one-off request.
+  // Move it onto the list (its own item if the name matches, else Misc.)
+  // so it isn't lost.
+  useEffect(() => {
+    if (!firebaseConfigured || !ready || !listReady) return;
 
-    setKeeping(true);
-    setSyncError('');
+    oldRequests.forEach(async (request) => {
+      if (movedRequests.current.has(request.id)) return;
+      movedRequests.current.add(request.id);
 
-    try {
-      if (!firebaseConfigured) {
-        if (item.status) {
-          setStatuses((previous) => ({ ...previous, [match.id]: item.status }));
-        }
-        setCustomItems((previous) =>
-          previous.filter((entry) => entry.id !== item.id)
-        );
-        if (location) {
-          setLocations((previous) => {
-            const next = { ...previous };
-            if (moveLocation) next[match.id] = location;
-            delete next[`custom-${item.id}`];
-            return next;
-          });
-        }
-      } else {
-        const batch = writeBatch(db);
+      const match = findListMatch(request.label);
+      const itemId = match ? match.id : listItemId(request.id);
+      const batch = writeBatch(db);
 
-        if (item.status) {
-          batch.set(doc(db, COLLECTION_NAME, match.id), {
-            status: item.status,
-            label: match.label,
-            updatedAt: serverTimestamp(),
-          });
-        }
-        if (moveLocation) {
-          batch.set(doc(db, LOCATIONS_COLLECTION, match.id), {
-            text: location,
-            updatedAt: serverTimestamp(),
-          });
-        }
-        if (location) {
-          batch.delete(doc(db, LOCATIONS_COLLECTION, `custom-${item.id}`));
-        }
-        batch.delete(doc(db, CUSTOM_COLLECTION, item.id));
-        await batch.commit();
-      }
-
-      setKeepTarget(null);
-
-      // Show the existing item.
-      if (match.categoryId) {
-        setOpenCategories((previous) => new Set(previous).add(match.categoryId));
-      }
-      if (match.groupId) {
-        setExpanded((previous) => new Set(previous).add(match.groupId));
-      }
-      setFlash({ id: `item-${match.id}`, n: Date.now() });
-    } catch {
-      setSyncError('Could not move that item. Try again or check your connection.');
-    } finally {
-      setKeeping(false);
-    }
-  }
-
-  async function keepOnList(item, categoryId, sectionId) {
-    const label = item.label;
-    const match = findListMatch(label);
-
-    if (match) {
-      await mergeIntoExisting(item, match);
-      return;
-    }
-
-    setKeeping(true);
-    setSyncError('');
-
-    const location = locations[`custom-${item.id}`];
-
-    try {
-      let newId;
-
-      if (!firebaseConfigured) {
-        newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        setListItems((previous) => [
-          ...previous,
-          { id: newId, label, categoryId, sectionId, createdAt: Date.now() },
-        ]);
-        if (item.status) {
-          setStatuses((previous) => ({
-            ...previous,
-            [listItemId(newId)]: item.status,
-          }));
-        }
-        setCustomItems((previous) =>
-          previous.filter((entry) => entry.id !== item.id)
-        );
-        if (location) {
-          setLocations((previous) => {
-            const next = { ...previous, [listItemId(newId)]: location };
-            delete next[`custom-${item.id}`];
-            return next;
-          });
-        }
-      } else {
-        // One atomic write: create the list item, carry over its mark and
-        // location, and remove the one-off request.
-        const ref = doc(collection(db, LIST_ITEMS_COLLECTION));
-        newId = ref.id;
-
-        const batch = writeBatch(db);
-        batch.set(ref, {
-          label,
-          categoryId,
-          sectionId,
+      if (!match) {
+        // Reusing the request's ID means two devices can't add it twice.
+        batch.set(doc(db, LIST_ITEMS_COLLECTION, request.id), {
+          label: request.label,
+          categoryId: 'misc',
+          sectionId: 'misc-all',
           createdAt: serverTimestamp(),
         });
-        if (item.status) {
-          batch.set(doc(db, COLLECTION_NAME, listItemId(newId)), {
-            status: item.status,
-            label,
-            updatedAt: serverTimestamp(),
-          });
-        }
-        if (location) {
-          batch.set(doc(db, LOCATIONS_COLLECTION, listItemId(newId)), {
-            text: location,
-            updatedAt: serverTimestamp(),
-          });
-          batch.delete(doc(db, LOCATIONS_COLLECTION, `custom-${item.id}`));
-        }
-        batch.delete(doc(db, CUSTOM_COLLECTION, item.id));
-        await batch.commit();
       }
 
-      setKeepTarget(null);
+      if (
+        (request.status === 'low' || request.status === 'out') &&
+        !statuses[itemId]
+      ) {
+        batch.set(doc(db, COLLECTION_NAME, itemId), {
+          status: request.status,
+          label: match ? match.label : request.label,
+          updatedAt: serverTimestamp(),
+        });
+      }
 
-      // Show it in its new home.
-      setOpenCategories((previous) => new Set(previous).add(categoryId));
-      setFlash({ id: `item-${listItemId(newId)}`, n: Date.now() });
-    } catch {
-      setSyncError(
-        'Could not add that item to the list. Try again or check your connection.'
-      );
-    } finally {
-      setKeeping(false);
-    }
-  }
+      batch.delete(doc(db, OLD_REQUESTS_COLLECTION, request.id));
+
+      try {
+        await batch.commit();
+      } catch {
+        // Another device moved it first.
+      }
+    });
+  }, [oldRequests, ready, listReady]);
 
   // Logo / title: back to the default home view.
   const [homeKey, setHomeKey] = useState(0);
@@ -2173,8 +1744,8 @@ export default function App() {
   }
 
   const suggestions = useMemo(
-    () => findSuggestions(search, customItems, idx.searchIndex),
-    [search, customItems, idx]
+    () => findSuggestions(search, idx.searchIndex),
+    [search, idx]
   );
 
   const showSuggestions = suggestOpen && search.trim().length > 0;
@@ -2196,11 +1767,7 @@ export default function App() {
     }
 
     const rowId =
-      entry.kind === 'group'
-        ? `group-${entry.id}`
-        : entry.kind === 'custom'
-          ? `custom-${entry.id}`
-          : `item-${entry.id}`;
+      entry.kind === 'group' ? `group-${entry.id}` : `item-${entry.id}`;
 
     setFlash({ id: rowId, n: Date.now() });
     searchRef.current?.blur();
@@ -2266,7 +1833,6 @@ export default function App() {
 
     if (choice === 'out' && statuses[itemId] !== 'out' && location) {
       setOutCheck({
-        kind: 'item',
         id: itemId,
         label: idx.itemLabels[itemId] || itemId,
         location,
@@ -2343,12 +1909,10 @@ export default function App() {
 
     try {
       if (firebaseConfigured) {
-        // Every status doc (including any left from removed items)
-        // plus every added item.
-        const refs = [
-          ...Object.keys(statuses).map((id) => doc(db, COLLECTION_NAME, id)),
-          ...customItems.map((item) => doc(db, CUSTOM_COLLECTION, item.id)),
-        ];
+        // Every status doc, including any left from removed items.
+        const refs = Object.keys(statuses).map((id) =>
+          doc(db, COLLECTION_NAME, id)
+        );
 
         // Delete in small Firestore batches.
         for (let i = 0; i < refs.length; i += 400) {
@@ -2360,7 +1924,6 @@ export default function App() {
         }
       } else {
         setStatuses({});
-        setCustomItems([]);
       }
     } catch {
       setSyncError('The reset did not fully complete. Please try again.');
@@ -2500,11 +2063,7 @@ export default function App() {
                 ) : (
                   suggestions.map((entry, i) => {
                     const status =
-                      entry.kind === 'custom'
-                        ? entry.item.status
-                        : entry.kind === 'item'
-                          ? statuses[entry.id]
-                          : null;
+                      entry.kind === 'item' ? statuses[entry.id] : null;
 
                     return (
                       <li
@@ -2576,11 +2135,7 @@ export default function App() {
           <button
             type="button"
             className="reset-button"
-            disabled={
-              (markedCount === 0 && customItems.length === 0) ||
-              !ready ||
-              resetting
-            }
+            disabled={markedCount === 0 || !ready || resetting}
             onClick={() => setShowReset(true)}
           >
             <RotateCcw size={17} />
@@ -2601,12 +2156,6 @@ export default function App() {
         {ready && (
           <section className="add-card" aria-label="Add an item that isn’t on the list">
             <AddItemForm onAdd={startAdd} disabled={resetting || adding} />
-
-            {visibleCustomItems.length > 0 && (
-              <ul className="item-list">
-                {visibleCustomItems.map(renderCustomRow)}
-              </ul>
-            )}
           </section>
         )}
 
@@ -2700,23 +2249,19 @@ export default function App() {
         </footer>
       </main>
 
-      {addDraft && (() => {
-        const match = findListMatch(addDraft.label);
-
-        return (
-          <AddItemDialog
-            label={addDraft.label}
-            existing={match}
-            location={match ? locations[match.id] : undefined}
-            busy={adding}
-            onAdd={(categoryId, sectionId, status) =>
-              addToList(addDraft.label, categoryId, sectionId, status)
-            }
-            onMarkExisting={(status) => markExisting(match, status)}
-            onCancel={() => setAddDraft(null)}
-          />
-        );
-      })()}
+      {addDraft && (
+        <AddItemDialog
+          label={addDraft.label}
+          existing={addDraft.match}
+          location={addDraft.match ? locations[addDraft.match.id] : undefined}
+          busy={adding}
+          onAdd={(categoryId, sectionId, status) =>
+            addToList(addDraft.label, categoryId, sectionId, status)
+          }
+          onMarkExisting={(status) => markExisting(addDraft.match, status)}
+          onCancel={() => setAddDraft(null)}
+        />
+      )}
 
       {locationTarget && (
         <LocationDialog
@@ -2735,30 +2280,15 @@ export default function App() {
           location={outCheck.location}
           onCancel={() => setOutCheck(null)}
           onConfirm={() => {
-            const { kind, id } = outCheck;
             setOutCheck(null);
-            if (kind === 'custom') applyCustomStatus(id, 'out');
-            else applyStatus(id, 'out');
+            applyStatus(outCheck.id, 'out');
           }}
-        />
-      )}
-
-      {keepTarget && (
-        <KeepOnListDialog
-          item={keepTarget}
-          existing={findListMatch(keepTarget.label)}
-          busy={keeping}
-          onConfirm={(categoryId, sectionId) =>
-            keepOnList(keepTarget, categoryId, sectionId)
-          }
-          onCancel={() => setKeepTarget(null)}
         />
       )}
 
       {showReset && (
         <ConfirmReset
           count={markedCount}
-          customCount={customItems.length}
           busy={resetting}
           onConfirm={resetAll}
           onCancel={() => setShowReset(false)}

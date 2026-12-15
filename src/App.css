@@ -1243,18 +1243,6 @@ input:focus-visible {
   white-space: nowrap;
 }
 
-.add-low {
-  background: var(--low-bg);
-  border-color: var(--low-border);
-  color: var(--low-text);
-}
-
-.add-out {
-  background: var(--out-bg);
-  border-color: var(--out-border);
-  color: var(--out-text);
-}
-
 .add-list {
   background: #2f6fd6;
   border-color: #2f6fd6;
@@ -1317,34 +1305,6 @@ input:focus-visible {
 
 .add-button:disabled {
   opacity: 0.45;
-}
-
-.add-item-message {
-  margin: 9px 0 0;
-  font-size: 12px;
-  color: var(--low-text);
-}
-
-.remove-button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  border-radius: 7px;
-  border: 1px solid #313d53;
-  background: #182133;
-  color: #8f9db3;
-  padding: 0;
-  flex-shrink: 0;
-}
-
-.remove-button:hover:not(:disabled) {
-  color: var(--out-text);
-  border-color: var(--out-border);
-  background: var(--out-bg);
-}
-
-.remove-button:disabled {
-  opacity: 0.5;
 }
 
 /* "Where it's kept" location notes */
@@ -1419,29 +1379,6 @@ input:focus-visible {
 }
 
 /* "Keep on list" button and dialog */
-
-.keep-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid #2f4a73;
-  background: rgba(99, 168, 255, 0.08);
-  color: #8fc0ff;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.keep-button:hover:not(:disabled) {
-  background: rgba(99, 168, 255, 0.18);
-}
-
-.keep-button:disabled {
-  opacity: 0.5;
-}
 
 .modal-icon-keep {
   background: #16294a;

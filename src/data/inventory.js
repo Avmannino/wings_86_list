@@ -421,6 +421,7 @@ export const INVENTORY = [
           { id: 'mop-head', label: 'Mop Head', icon: '🧹' },
           { id: 'brillo-pad', label: 'Brillo Pad', icon: '🧽' },
           { id: 'fabuloso', label: 'Fabuloso', note: 'Multi-purpose cleaner', icon: '🧴' },
+          { id: 'windex', label: 'Windex', icon: '🧴' },
           { id: 'tissues', label: 'Tissues', icon: '🤧' },
         ],
       },
