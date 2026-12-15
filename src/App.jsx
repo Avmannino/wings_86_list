@@ -652,7 +652,9 @@ const DESTINATION_GROUPS = LIST_DESTINATIONS.reduce((groups, dest) => {
   return groups;
 }, []);
 
-function KeepOnListDialog({ item, busy, onConfirm, onCancel }) {
+// `existing` is set when an item with the same name is already on the list:
+// then Keep moves the request onto that item instead of adding a new one.
+function KeepOnListDialog({ item, existing, busy, onConfirm, onCancel }) {
   const [destination, setDestination] = useState(
     LIST_DESTINATIONS.find((d) => d.categoryId === 'misc')?.value ||
       LIST_DESTINATIONS[0].value
@@ -690,34 +692,51 @@ function KeepOnListDialog({ item, busy, onConfirm, onCancel }) {
           <ListPlus size={22} />
         </div>
 
-        <h2 id="keep-title">Keep “{item.label}” on the list?</h2>
+        {existing ? (
+          <>
+            <h2 id="keep-title">“{existing.label}” is already on the list</h2>
 
-        <p>
-          It’ll become a regular item on every device, ready for future
-          ordering. Its current Low / Out mark comes with it.
-        </p>
+            <p>
+              It’s under <strong>{existing.where}</strong>.{' '}
+              {item.status
+                ? `This will mark it ${
+                    item.status === 'out' ? 'Out of Stock' : 'Low Stock'
+                  } there and remove this request.`
+                : 'This will remove this request and show you the item.'}
+            </p>
+          </>
+        ) : (
+          <>
+            <h2 id="keep-title">Keep “{item.label}” on the list?</h2>
 
-        <label className="keep-label" htmlFor="keep-destination">
-          Where does it belong?
-        </label>
+            <p>
+              It’ll become a regular item on every device, ready for future
+              ordering. Its current Low / Out mark comes with it.
+            </p>
 
-        <select
-          id="keep-destination"
-          className="keep-select"
-          value={destination}
-          onChange={(event) => setDestination(event.target.value)}
-          disabled={busy}
-        >
-          {DESTINATION_GROUPS.map((group) => (
-            <optgroup key={group.title} label={group.title}>
-              {group.options.map((dest) => (
-                <option key={dest.value} value={dest.value}>
-                  {dest.label}
-                </option>
+            <label className="keep-label" htmlFor="keep-destination">
+              Where does it belong?
+            </label>
+
+            <select
+              id="keep-destination"
+              className="keep-select"
+              value={destination}
+              onChange={(event) => setDestination(event.target.value)}
+              disabled={busy}
+            >
+              {DESTINATION_GROUPS.map((group) => (
+                <optgroup key={group.title} label={group.title}>
+                  {group.options.map((dest) => (
+                    <option key={dest.value} value={dest.value}>
+                      {dest.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-            </optgroup>
-          ))}
-        </select>
+            </select>
+          </>
+        )}
 
         <div className="modal-actions">
           <button
@@ -730,7 +749,7 @@ function KeepOnListDialog({ item, busy, onConfirm, onCancel }) {
           </button>
 
           <button type="submit" className="keep-confirm" disabled={busy}>
-            {busy ? 'Adding…' : 'Add to list'}
+            {busy ? 'Saving…' : existing ? 'Move it there' : 'Add to list'}
           </button>
         </div>
       </form>
@@ -1634,7 +1653,8 @@ export default function App() {
     return result;
   }, [statuses, customItems, idx, locations]);
 
-  // An added item: same Low / Out toggles, plus a remove button.
+  // An added item: same Low / Out toggles, plus "Keep on list".
+  // There's no remove button; Keep or Reset All clears it.
   function renderCustomRow(item) {
     const disabled = pending.has(`custom:${item.id}`) || resetting;
 
@@ -1682,17 +1702,6 @@ export default function App() {
           >
             <ListPlus size={15} />
             <span>Keep</span>
-          </button>
-
-          <button
-            type="button"
-            className="remove-button"
-            aria-label={`Remove ${item.label}`}
-            title="Remove"
-            disabled={disabled}
-            onClick={() => removeCustomItem(item.id)}
-          >
-            <Trash2 size={15} />
           </button>
         </div>
       </li>
@@ -1826,12 +1835,102 @@ export default function App() {
   const [keepTarget, setKeepTarget] = useState(null);
   const [keeping, setKeeping] = useState(false);
 
+  // The list item with the same name as an added item, if there is one,
+  // plus where it sits (for the Keep dialog and for jumping to it).
+  function findListMatch(label) {
+    const name = label.trim().toLowerCase();
+    const match = idx.allItems.find((entry) =>
+      [entry.label, entry.fullLabel].some(
+        (text) => text && text.toLowerCase() === name
+      )
+    );
+
+    if (!match) return null;
+
+    const place = idx.searchIndex.find(
+      (entry) => entry.kind === 'item' && entry.id === match.id
+    );
+
+    return {
+      id: match.id,
+      label: match.fullLabel || match.label,
+      where: place?.where || '',
+      categoryId: place?.categoryId,
+      groupId: place?.groupId,
+    };
+  }
+
+  // Keep on an item that's already on the list: move the request's mark
+  // (and location) onto the existing item and remove the request.
+  async function mergeIntoExisting(item, match) {
+    const location = locations[`custom-${item.id}`];
+    const moveLocation = location && !locations[match.id];
+
+    setKeeping(true);
+    setSyncError('');
+
+    try {
+      if (!firebaseConfigured) {
+        if (item.status) {
+          setStatuses((previous) => ({ ...previous, [match.id]: item.status }));
+        }
+        setCustomItems((previous) =>
+          previous.filter((entry) => entry.id !== item.id)
+        );
+        if (location) {
+          setLocations((previous) => {
+            const next = { ...previous };
+            if (moveLocation) next[match.id] = location;
+            delete next[`custom-${item.id}`];
+            return next;
+          });
+        }
+      } else {
+        const batch = writeBatch(db);
+
+        if (item.status) {
+          batch.set(doc(db, COLLECTION_NAME, match.id), {
+            status: item.status,
+            label: match.label,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        if (moveLocation) {
+          batch.set(doc(db, LOCATIONS_COLLECTION, match.id), {
+            text: location,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        if (location) {
+          batch.delete(doc(db, LOCATIONS_COLLECTION, `custom-${item.id}`));
+        }
+        batch.delete(doc(db, CUSTOM_COLLECTION, item.id));
+        await batch.commit();
+      }
+
+      setKeepTarget(null);
+
+      // Show the existing item.
+      if (match.categoryId) {
+        setOpenCategories((previous) => new Set(previous).add(match.categoryId));
+      }
+      if (match.groupId) {
+        setExpanded((previous) => new Set(previous).add(match.groupId));
+      }
+      setFlash({ id: `item-${match.id}`, n: Date.now() });
+    } catch {
+      setSyncError('Could not move that item. Try again or check your connection.');
+    } finally {
+      setKeeping(false);
+    }
+  }
+
   async function keepOnList(item, categoryId, sectionId) {
     const label = item.label;
+    const match = findListMatch(label);
 
-    if (idx.knownLabels.has(label.toLowerCase())) {
-      setSyncError(`“${label}” is already on the list.`);
-      setKeepTarget(null);
+    if (match) {
+      await mergeIntoExisting(item, match);
       return;
     }
 
@@ -1908,23 +2007,6 @@ export default function App() {
     } finally {
       setKeeping(false);
     }
-  }
-
-  async function removeCustomItem(id) {
-    if (resetting) return;
-
-    if (!firebaseConfigured) {
-      setCustomItems((previous) =>
-        previous.filter((entry) => entry.id !== id)
-      );
-      return;
-    }
-
-    await withCustomPending(
-      id,
-      () => deleteDoc(doc(db, CUSTOM_COLLECTION, id)),
-      'Could not remove that item. Try again or check your connection.'
-    );
   }
 
   // Logo / title: back to the default home view.
@@ -2495,6 +2577,7 @@ export default function App() {
       {keepTarget && (
         <KeepOnListDialog
           item={keepTarget}
+          existing={findListMatch(keepTarget.label)}
           busy={keeping}
           onConfirm={(categoryId, sectionId) =>
             keepOnList(keepTarget, categoryId, sectionId)
