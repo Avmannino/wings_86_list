@@ -412,6 +412,18 @@ export const INVENTORY = [
           { id: 'antibiotic-cream', label: 'Antibiotic Cream', icon: '🧴' },
         ],
       },
+
+      {
+        id: 'cleaning',
+        title: 'Cleaning',
+        items: [
+          { id: 'detergent', label: 'Detergent', icon: '🧴' },
+          { id: 'mop-head', label: 'Mop Head', icon: '🧹' },
+          { id: 'brillo-pad', label: 'Brillo Pad', icon: '🧽' },
+          { id: 'fabuloso', label: 'Fabuloso', note: 'Multi-purpose cleaner', icon: '🧴' },
+          { id: 'tissues', label: 'Tissues', icon: '🤧' },
+        ],
+      },
     ],
   },
 

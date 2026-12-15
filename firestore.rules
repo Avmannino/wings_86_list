@@ -77,7 +77,8 @@ service cloud.firestore {
     }
 
     // Items staff chose to keep on the list ("Keep on list").
-    // Can be added or removed from the app, but never edited in place.
+    // Can be added from the app but never edited or removed there; delete
+    // one in the Firebase console (Firestore → wings86ListItems).
     match /wings86ListItems/{itemId} {
 
       allow read: if true;
@@ -99,7 +100,7 @@ service cloud.firestore {
 
       allow update: if false;
 
-      allow delete: if true;
+      allow delete: if false;
     }
 
     // wings86Meta (alert bookkeeping) has no rule, so only the

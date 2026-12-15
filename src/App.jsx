@@ -1172,18 +1172,6 @@ export default function App() {
             onChoose={chooseStatus}
           />
 
-          {item.userAdded && (
-            <button
-              type="button"
-              className="remove-button"
-              aria-label={`Remove ${item.label} from the list`}
-              title="Remove from the list"
-              disabled={disabled}
-              onClick={() => removeFromList(item)}
-            >
-              <Trash2 size={15} />
-            </button>
-          )}
         </div>
       </li>
     );
@@ -1578,34 +1566,6 @@ export default function App() {
       );
     } finally {
       setKeeping(false);
-    }
-  }
-
-  async function removeFromList(item) {
-    const ok = window.confirm(
-      `Remove “${item.label}” from the list? Its Low / Out mark will be cleared too.`
-    );
-    if (!ok) return;
-
-    if (!firebaseConfigured) {
-      setListItems((previous) =>
-        previous.filter((entry) => entry.id !== item.listDocId)
-      );
-      setStatuses((previous) => {
-        const next = { ...previous };
-        delete next[item.id];
-        return next;
-      });
-      return;
-    }
-
-    try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, LIST_ITEMS_COLLECTION, item.listDocId));
-      batch.delete(doc(db, COLLECTION_NAME, item.id));
-      await batch.commit();
-    } catch {
-      setSyncError('Could not remove that item. Try again or check your connection.');
     }
   }
 
