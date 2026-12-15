@@ -1291,6 +1291,77 @@ input:focus-visible {
   opacity: 0.5;
 }
 
+/* "Where it's kept" location notes */
+
+.location-line,
+.location-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.location-line {
+  color: #6fd3c0;
+}
+
+.location-line svg,
+.location-add svg {
+  flex-shrink: 0;
+}
+
+.location-add {
+  color: #56647d;
+  font-weight: 500;
+}
+
+.location-line:hover,
+.location-add:hover {
+  text-decoration: underline;
+}
+
+.location-add:hover,
+.location-add:focus-visible {
+  color: #8fa3c2;
+}
+
+.out-check-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 !important;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(111, 211, 192, 0.1);
+  border: 1px solid rgba(111, 211, 192, 0.35);
+  color: #9fe6d8 !important;
+  font-size: 14px !important;
+  font-weight: 700;
+}
+
+.out-check-location svg {
+  flex-shrink: 0;
+}
+
+.location-clear {
+  margin-right: auto;
+}
+
+.summary-name .summary-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #6fd3c0;
+}
+
 /* "Keep on list" button and dialog */
 
 .keep-button {

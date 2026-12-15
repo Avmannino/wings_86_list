@@ -13,6 +13,7 @@ import {
   ClipboardList,
   Copy,
   ListPlus,
+  MapPin,
   RotateCcw,
   Sandwich,
   Search,
@@ -68,6 +69,20 @@ function readLocalCustomItems() {
       : [];
   } catch {
     return [];
+  }
+}
+
+// "Where it's kept" notes, keyed by item ID (`custom-<id>` for added items).
+const LOCATIONS_COLLECTION = 'wings86Locations';
+const LOCATIONS_KEY = 'wings-86-list-locations-v1';
+const LOCATION_MAX_LENGTH = 120;
+
+function readLocalLocations() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOCATIONS_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
   }
 }
 
@@ -481,6 +496,12 @@ function OrderSummary({ out, low }) {
                 <div className="summary-name">
                   <strong>{entry.label}</strong>
                   <span>{entry.where}</span>
+                  {entry.location && (
+                    <span className="summary-location">
+                      <MapPin size={11} />
+                      {entry.location}
+                    </span>
+                  )}
                 </div>
               </li>
             ))}
@@ -713,6 +734,156 @@ function KeepOnListDialog({ item, busy, onConfirm, onCancel }) {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+// Close a popup with Escape (unless it's busy saving).
+function useEscape(onCancel, busy) {
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === 'Escape' && !busy) onCancel();
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onCancel]);
+}
+
+// Popup for adding or editing where an item is kept.
+function LocationDialog({ label, initial, busy, onSave, onClear, onCancel }) {
+  const [text, setText] = useState(initial || '');
+  useEscape(onCancel, busy);
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <form
+        className="confirm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="location-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (text.trim()) onSave(text.trim());
+        }}
+      >
+        <div className="modal-icon modal-icon-keep">
+          <MapPin size={22} />
+        </div>
+
+        <h2 id="location-title">Where is “{label}” kept?</h2>
+
+        <p>
+          Shown under the item on every device, and as a reminder before
+          anyone marks it Out of Stock.
+        </p>
+
+        <label className="keep-label" htmlFor="location-input">
+          Location
+        </label>
+
+        <input
+          id="location-input"
+          className="keep-select location-input"
+          type="text"
+          autoComplete="off"
+          maxLength={LOCATION_MAX_LENGTH}
+          placeholder="e.g. Back pantry, top shelf"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          disabled={busy}
+          autoFocus
+        />
+
+        <div className="modal-actions">
+          {initial && (
+            <button
+              type="button"
+              className="secondary-button location-clear"
+              onClick={onClear}
+              disabled={busy}
+            >
+              Remove location
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            className="keep-confirm"
+            disabled={busy || !text.trim()}
+          >
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// "Did you check?" popup before marking an item with a location as Out.
+function ConfirmOutDialog({ label, location, onConfirm, onCancel }) {
+  useEscape(onCancel, false);
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
+      <div
+        className="confirm-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="out-check-title"
+        aria-describedby="out-check-description"
+      >
+        <div className="modal-icon modal-icon-keep">
+          <MapPin size={22} />
+        </div>
+
+        <h2 id="out-check-title">Did you check where it’s kept?</h2>
+
+        <p id="out-check-description">
+          <strong>{label}</strong> is usually kept in:
+        </p>
+
+        <p className="out-check-location">
+          <MapPin size={16} />
+          {location}
+        </p>
+
+        <p>Only mark it Out of Stock if there are none left there.</p>
+
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onCancel}
+            autoFocus
+          >
+            I’ll check
+          </button>
+
+          <button type="button" className="danger-button" onClick={onConfirm}>
+            Mark Out of Stock
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -973,6 +1144,133 @@ export default function App() {
   const inventory = useMemo(() => buildInventory(listItems), [listItems]);
   const idx = useMemo(() => deriveIndexes(inventory), [inventory]);
 
+  // "Where it's kept" notes, shared on every device.
+  const [locations, setLocations] = useState(() =>
+    firebaseConfigured ? {} : readLocalLocations()
+  );
+  const [locationTarget, setLocationTarget] = useState(null); // { key, label }
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [outCheck, setOutCheck] = useState(null); // { kind, id, label, location }
+
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      const onStorage = (event) => {
+        if (event.key === LOCATIONS_KEY) setLocations(readLocalLocations());
+      };
+
+      window.addEventListener('storage', onStorage);
+      return () => window.removeEventListener('storage', onStorage);
+    }
+
+    return onSnapshot(
+      collection(db, LOCATIONS_COLLECTION),
+      (snapshot) => {
+        const next = {};
+
+        snapshot.forEach((document) => {
+          const text = document.data().text;
+          if (typeof text === 'string' && text.trim()) next[document.id] = text;
+        });
+
+        setLocations(next);
+      },
+      (error) => {
+        setSyncError(
+          error.code === 'permission-denied'
+            ? 'Access denied for item locations. Update your Firestore Security Rules.'
+            : 'Could not load item locations. Check your connection.'
+        );
+      }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      try {
+        localStorage.setItem(LOCATIONS_KEY, JSON.stringify(locations));
+      } catch {
+        // Storage unavailable — ignore.
+      }
+    }
+  }, [locations]);
+
+  async function saveLocation(key, text) {
+    const clean = text.replace(/\s+/g, ' ').trim().slice(0, LOCATION_MAX_LENGTH);
+    if (!clean) return;
+
+    if (!firebaseConfigured) {
+      setLocations((previous) => ({ ...previous, [key]: clean }));
+      setLocationTarget(null);
+      return;
+    }
+
+    setSavingLocation(true);
+
+    try {
+      await setDoc(doc(db, LOCATIONS_COLLECTION, key), {
+        text: clean,
+        updatedAt: serverTimestamp(),
+      });
+      setLocationTarget(null);
+    } catch {
+      setSyncError('Could not save that location. Try again or check your connection.');
+    } finally {
+      setSavingLocation(false);
+    }
+  }
+
+  async function clearLocation(key) {
+    if (!firebaseConfigured) {
+      setLocations((previous) => {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+      setLocationTarget(null);
+      return;
+    }
+
+    setSavingLocation(true);
+
+    try {
+      await deleteDoc(doc(db, LOCATIONS_COLLECTION, key));
+      setLocationTarget(null);
+    } catch {
+      setSyncError('Could not remove that location. Try again or check your connection.');
+    } finally {
+      setSavingLocation(false);
+    }
+  }
+
+  // Location line under an item's name, or a small pin to add one.
+  function renderLocation(key, label) {
+    const location = locations[key];
+    const edit = () => setLocationTarget({ key, label });
+
+    return location ? (
+      <button
+        type="button"
+        className="location-line"
+        title="Edit where it’s kept"
+        onClick={edit}
+      >
+        <MapPin size={12} />
+        {location}
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="location-add"
+        title="Add where it’s kept"
+        aria-label={`Add where ${label} is kept`}
+        onClick={edit}
+      >
+        <MapPin size={12} />
+        Add location
+      </button>
+    );
+  }
+
   // Listen for stock updates.
   useEffect(() => {
     if (!firebaseConfigured) {
@@ -1153,6 +1451,7 @@ export default function App() {
         <div className="item-name">
           <strong>{item.label}</strong>
           {item.note && <span>({item.note})</span>}
+          {renderLocation(item.id, item.fullLabel || item.label)}
         </div>
 
         <div className="choices">
@@ -1316,7 +1615,9 @@ export default function App() {
 
     for (const entry of idx.orderItems) {
       const status = statuses[entry.item.id];
-      if (status === 'out' || status === 'low') result[status].push(entry);
+      if (status === 'out' || status === 'low') {
+        result[status].push({ ...entry, location: locations[entry.item.id] });
+      }
     }
 
     for (const item of customItems) {
@@ -1325,12 +1626,13 @@ export default function App() {
           item: { ...item, icon: '📝' },
           label: item.label,
           where: 'Added item',
+          location: locations[`custom-${item.id}`],
         });
       }
     }
 
     return result;
-  }, [statuses, customItems, idx]);
+  }, [statuses, customItems, idx, locations]);
 
   // An added item: same Low / Out toggles, plus a remove button.
   function renderCustomRow(item) {
@@ -1351,6 +1653,7 @@ export default function App() {
         <div className="item-name">
           <strong>{item.label}</strong>
           <span>Added item</span>
+          {renderLocation(`custom-${item.id}`, item.label)}
         </div>
 
         <div className="choices">
@@ -1424,9 +1727,18 @@ export default function App() {
     if (!label) return { ok: false };
 
     if (idx.knownLabels.has(label.toLowerCase())) {
+      const match = idx.allItems.find((item) =>
+        [item.label, item.fullLabel].some(
+          (name) => name && name.toLowerCase() === label.toLowerCase()
+        )
+      );
+      const location = match && locations[match.id];
+
       return {
         ok: false,
-        message: `“${label}” is already on the list. Search for it above.`,
+        message: location
+          ? `“${label}” is already on the list. It’s usually kept in: ${location}.`
+          : `“${label}” is already on the list. Search for it above.`,
       };
     }
 
@@ -1437,7 +1749,7 @@ export default function App() {
 
     if (existing) {
       if (existing.status !== status) {
-        await toggleCustomStatus(existing.id, status);
+        await applyCustomStatus(existing.id, status);
       }
       return { ok: true };
     }
@@ -1471,7 +1783,20 @@ export default function App() {
     }
   }
 
-  async function toggleCustomStatus(id, choice) {
+  // Ask "did you check?" before marking an item with a location as Out.
+  function toggleCustomStatus(id, choice) {
+    const item = customItems.find((entry) => entry.id === id);
+    const location = locations[`custom-${id}`];
+
+    if (item && choice === 'out' && item.status !== 'out' && location) {
+      setOutCheck({ kind: 'custom', id, label: item.label, location });
+      return;
+    }
+
+    applyCustomStatus(id, choice);
+  }
+
+  async function applyCustomStatus(id, choice) {
     const item = customItems.find((entry) => entry.id === id);
     if (!item || resetting) return;
 
@@ -1513,6 +1838,8 @@ export default function App() {
     setKeeping(true);
     setSyncError('');
 
+    const location = locations[`custom-${item.id}`];
+
     try {
       let newId;
 
@@ -1531,9 +1858,16 @@ export default function App() {
         setCustomItems((previous) =>
           previous.filter((entry) => entry.id !== item.id)
         );
+        if (location) {
+          setLocations((previous) => {
+            const next = { ...previous, [listItemId(newId)]: location };
+            delete next[`custom-${item.id}`];
+            return next;
+          });
+        }
       } else {
-        // One atomic write: create the list item, carry over its mark,
-        // and remove the one-off request.
+        // One atomic write: create the list item, carry over its mark and
+        // location, and remove the one-off request.
         const ref = doc(collection(db, LIST_ITEMS_COLLECTION));
         newId = ref.id;
 
@@ -1550,6 +1884,13 @@ export default function App() {
             label,
             updatedAt: serverTimestamp(),
           });
+        }
+        if (location) {
+          batch.set(doc(db, LOCATIONS_COLLECTION, listItemId(newId)), {
+            text: location,
+            updatedAt: serverTimestamp(),
+          });
+          batch.delete(doc(db, LOCATIONS_COLLECTION, `custom-${item.id}`));
         }
         batch.delete(doc(db, CUSTOM_COLLECTION, item.id));
         await batch.commit();
@@ -1686,8 +2027,25 @@ export default function App() {
     setFilter((current) => (current === type ? 'all' : type));
   }
 
+  // Ask "did you check?" before marking an item with a location as Out.
+  function chooseStatus(itemId, choice) {
+    const location = locations[itemId];
+
+    if (choice === 'out' && statuses[itemId] !== 'out' && location) {
+      setOutCheck({
+        kind: 'item',
+        id: itemId,
+        label: idx.itemLabels[itemId] || itemId,
+        location,
+      });
+      return;
+    }
+
+    applyStatus(itemId, choice);
+  }
+
   // Set or clear an item's stock status.
-  async function chooseStatus(itemId, choice) {
+  async function applyStatus(itemId, choice) {
     if (
       pending.has(itemId) ||
       resetting ||
@@ -2108,6 +2466,31 @@ export default function App() {
           </span>
         </footer>
       </main>
+
+      {locationTarget && (
+        <LocationDialog
+          label={locationTarget.label}
+          initial={locations[locationTarget.key]}
+          busy={savingLocation}
+          onSave={(text) => saveLocation(locationTarget.key, text)}
+          onClear={() => clearLocation(locationTarget.key)}
+          onCancel={() => setLocationTarget(null)}
+        />
+      )}
+
+      {outCheck && (
+        <ConfirmOutDialog
+          label={outCheck.label}
+          location={outCheck.location}
+          onCancel={() => setOutCheck(null)}
+          onConfirm={() => {
+            const { kind, id } = outCheck;
+            setOutCheck(null);
+            if (kind === 'custom') applyCustomStatus(id, 'out');
+            else applyStatus(id, 'out');
+          }}
+        />
+      )}
 
       {keepTarget && (
         <KeepOnListDialog

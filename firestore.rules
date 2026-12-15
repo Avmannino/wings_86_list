@@ -103,6 +103,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // "Where it's kept" notes, one per item (doc ID = item ID).
+    match /wings86Locations/{itemId} {
+
+      allow read: if true;
+
+      allow create, update: if request.resource.data.keys().hasOnly([
+          'text',
+          'updatedAt'
+        ])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 120
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if true;
+    }
+
     // wings86Meta (alert bookkeeping) has no rule, so only the
     // alert job can use it.
   }
