@@ -11,14 +11,18 @@ service cloud.firestore {
       allow read: if true;
 
       // `label` is the readable item name used in the manager's alerts.
+      // `orderedAt` is set when the manager marks the item "Ordered".
       allow create, update: if request.resource.data.keys().hasOnly([
           'status',
           'label',
-          'updatedAt'
+          'updatedAt',
+          'orderedAt'
         ])
         && (!('label' in request.resource.data)
           || (request.resource.data.label is string
             && request.resource.data.label.size() <= 120))
+        && (!('orderedAt' in request.resource.data)
+          || request.resource.data.orderedAt is timestamp)
         && request.resource.data.keys().hasAll([
           'status',
           'updatedAt'

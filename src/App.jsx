@@ -14,9 +14,11 @@ import {
   Copy,
   ListPlus,
   MapPin,
+  PackageCheck,
   RotateCcw,
   Sandwich,
   Search,
+  ShoppingCart,
   Tag,
   Trash2,
   TriangleAlert,
@@ -546,9 +548,21 @@ function AddItemDialog({
   );
 }
 
-// Quick-glance list of everything marked Out / Low, for whoever orders.
-// Always starts open.
-function OrderSummary({ out, low }) {
+// Items marked "Ordered" clear (mark and all) this long after ordering.
+const ORDERED_DAYS = 4;
+const ORDERED_TTL = ORDERED_DAYS * 24 * 60 * 60 * 1000;
+
+function shortDate(ms) {
+  return new Date(ms).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+// Quick-glance list of everything marked Out / Low, for whoever orders,
+// plus what's already been ordered. Always starts open.
+function OrderSummary({ out, low, ordered, pendingIds, onOrdered, onUndo }) {
   const [collapsed, setCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
   const total = out.length + low.length;
@@ -610,10 +624,64 @@ function OrderSummary({ out, low }) {
                     </span>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  className="ordered-button"
+                  title="Tap once you've placed the order"
+                  disabled={pendingIds.has(entry.item.id)}
+                  onClick={() => onOrdered(entry.item.id)}
+                >
+                  <ShoppingCart size={14} />
+                  Mark as ordered
+                </button>
               </li>
             ))}
           </ul>
         )}
+      </div>
+    );
+  }
+
+  function orderedSection() {
+    return (
+      <div className="summary-ordered">
+        <h3>
+          <PackageCheck size={15} />
+          Ordered
+          <span>{ordered.length}</span>
+        </h3>
+
+        <ul>
+          {ordered.map((entry) => (
+            <li className="summary-row" key={entry.item.id}>
+              <ItemIcon item={entry.item} fallback="📦" />
+              <div className="summary-name">
+                <strong>{entry.label}</strong>
+                <span>
+                  {entry.status === 'out' ? 'Out' : 'Low'} · ordered{' '}
+                  {shortDate(entry.orderedAt)} · clears{' '}
+                  {shortDate(entry.orderedAt + ORDERED_TTL)}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="undo-button"
+                title="Move back to Needs ordering"
+                disabled={pendingIds.has(entry.item.id)}
+                onClick={() => onUndo(entry.item.id)}
+              >
+                Undo
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <p className="summary-ordered-note">
+          Ordered items clear from the list automatically {ORDERED_DAYS} days
+          after they’re ordered.
+        </p>
       </div>
     );
   }
@@ -649,7 +717,9 @@ function OrderSummary({ out, low }) {
         <div className="collapse-panel-inner">
           {total === 0 ? (
             <p className="summary-empty">
-              Nothing is marked low or out right now. 🎉
+              {ordered.length > 0
+                ? 'Nothing else needs ordering right now. 🎉'
+                : 'Nothing is marked low or out right now. 🎉'}
             </p>
           ) : (
             <div className="summary-columns">
@@ -657,6 +727,8 @@ function OrderSummary({ out, low }) {
               {column('low', 'Low stock', low)}
             </div>
           )}
+
+          {ordered.length > 0 && orderedSection()}
         </div>
       </div>
     </section>
@@ -990,6 +1062,42 @@ export default function App() {
     firebaseConfigured ? {} : readLocalStatuses()
   );
 
+  // When each item was marked "Ordered" (ms), for items still in Ordered.
+  const [orderedAt, setOrderedAt] = useState({});
+  const rawStatusDocs = useRef({});
+  const clearedOrders = useRef(new Set());
+
+  // Turn the status documents into marks + ordered times. Orders older than
+  // ORDERED_TTL are dropped and their documents deleted (clears the mark).
+  function applyStatusDocs() {
+    const now = Date.now();
+    const nextStatuses = {};
+    const nextOrdered = {};
+
+    for (const [id, data] of Object.entries(rawStatusDocs.current)) {
+      if (data.status !== 'low' && data.status !== 'out') continue;
+
+      if (data.orderedAt) {
+        if (now - data.orderedAt >= ORDERED_TTL) {
+          if (!clearedOrders.current.has(id)) {
+            clearedOrders.current.add(id);
+            deleteDoc(doc(db, COLLECTION_NAME, id)).catch(() =>
+              clearedOrders.current.delete(id)
+            );
+          }
+          continue;
+        }
+
+        nextOrdered[id] = data.orderedAt;
+      }
+
+      nextStatuses[id] = data.status;
+    }
+
+    setStatuses(nextStatuses);
+    setOrderedAt(nextOrdered);
+  }
+
   const [ready, setReady] = useState(!firebaseConfigured);
   const [syncError, setSyncError] = useState('');
   const [search, setSearch] = useState('');
@@ -1260,17 +1368,20 @@ export default function App() {
     const unsubscribe = onSnapshot(
       collection(db, COLLECTION_NAME),
       (snapshot) => {
-        const next = {};
+        const raw = {};
 
         snapshot.forEach((document) => {
-          const status = document.data().status;
+          // 'estimate' gives a just-pressed "Ordered" its time right away.
+          const data = document.data({ serverTimestamps: 'estimate' });
 
-          if (status === 'low' || status === 'out') {
-            next[document.id] = status;
-          }
+          raw[document.id] = {
+            status: data.status,
+            orderedAt: data.orderedAt?.toMillis?.() ?? null,
+          };
         });
 
-        setStatuses(next);
+        rawStatusDocs.current = raw;
+        applyStatusDocs();
         setReady(true);
         setSyncError('');
       },
@@ -1285,7 +1396,13 @@ export default function App() {
       }
     );
 
-    return unsubscribe;
+    // Re-check hourly so orders clear on pages left open for days.
+    const recheck = setInterval(applyStatusDocs, 60 * 60 * 1000);
+
+    return () => {
+      unsubscribe();
+      clearInterval(recheck);
+    };
   }, []);
 
   // Save browser-only statuses in local preview mode.
@@ -1407,6 +1524,12 @@ export default function App() {
         <div className="item-name">
           <strong>{item.label}</strong>
           {item.note && <span>({item.note})</span>}
+          {orderedAt[item.id] && (
+            <span className="ordered-tag">
+              <PackageCheck size={11} />
+              Ordered {shortDate(orderedAt[item.id])}
+            </span>
+          )}
           {renderLocation(item.id, item.fullLabel || item.label)}
         </div>
 
@@ -1567,17 +1690,91 @@ export default function App() {
 
   // Everything marked Out / Low, flattened (no dropdowns), in list order.
   const orderList = useMemo(() => {
-    const result = { out: [], low: [] };
+    const result = { out: [], low: [], ordered: [] };
 
     for (const entry of idx.orderItems) {
-      const status = statuses[entry.item.id];
-      if (status === 'out' || status === 'low') {
-        result[status].push({ ...entry, location: locations[entry.item.id] });
-      }
+      const id = entry.item.id;
+      const status = statuses[id];
+      if (status !== 'out' && status !== 'low') continue;
+
+      const row = { ...entry, status, location: locations[id] };
+
+      if (orderedAt[id]) result.ordered.push({ ...row, orderedAt: orderedAt[id] });
+      else result[status].push(row);
     }
 
+    result.ordered.sort((a, b) => b.orderedAt - a.orderedAt);
     return result;
-  }, [statuses, idx, locations]);
+  }, [statuses, idx, locations, orderedAt]);
+
+  // Run a status write for one item, showing it as busy meanwhile.
+  async function withItemPending(itemId, work, errorMessage) {
+    if (pending.has(itemId)) return;
+
+    setPending((previous) => new Set(previous).add(itemId));
+    setSyncError('');
+
+    try {
+      await work();
+    } catch {
+      setSyncError(errorMessage);
+    } finally {
+      setPending((previous) => {
+        const next = new Set(previous);
+        next.delete(itemId);
+        return next;
+      });
+    }
+  }
+
+  // "Ordered": move an item from Needs ordering to Ordered (keeps its mark).
+  function markOrdered(itemId) {
+    const status = statuses[itemId];
+    if (!status) return;
+
+    if (!firebaseConfigured) {
+      setOrderedAt((previous) => ({ ...previous, [itemId]: Date.now() }));
+      return;
+    }
+
+    withItemPending(
+      itemId,
+      () =>
+        setDoc(doc(db, COLLECTION_NAME, itemId), {
+          status,
+          label: idx.itemLabels[itemId] || itemId,
+          updatedAt: serverTimestamp(),
+          orderedAt: serverTimestamp(),
+        }),
+      'Could not mark that as ordered. Try again or check your connection.'
+    );
+  }
+
+  // Undo: back to Needs ordering.
+  function undoOrdered(itemId) {
+    const status = statuses[itemId];
+    if (!status) return;
+
+    if (!firebaseConfigured) {
+      setOrderedAt((previous) => {
+        const next = { ...previous };
+        delete next[itemId];
+        return next;
+      });
+      return;
+    }
+
+    withItemPending(
+      itemId,
+      () =>
+        setDoc(doc(db, COLLECTION_NAME, itemId), {
+          status,
+          label: idx.itemLabels[itemId] || itemId,
+          updatedAt: serverTimestamp(),
+        }),
+      'Could not undo that. Try again or check your connection.'
+    );
+  }
 
   // ---------- Adding an item that isn't on the list ----------
   // The add box opens a dialog: where it belongs → Low or Out. The item is
@@ -1957,7 +2154,6 @@ export default function App() {
               <strong>
                 THE 86 LIST<span className="title-period"></span>
               </strong>
-              <span>WINGS ARENA · FRONT DESK</span>
             </div>
           </button>
 
@@ -2149,6 +2345,10 @@ export default function App() {
             key={homeKey}
             out={orderList.out}
             low={orderList.low}
+            ordered={orderList.ordered}
+            pendingIds={pending}
+            onOrdered={markOrdered}
+            onUndo={undoOrdered}
           />
         )}
 

@@ -716,6 +716,106 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.summary-row .summary-name {
+  flex: 1;
+}
+
+/* "Ordered" button on Needs ordering rows */
+.ordered-button,
+.undo-button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Blue = an action to take (green is kept for things already ordered). */
+.ordered-button {
+  border: 1px solid #3b6fb8;
+  background: rgba(99, 168, 255, 0.12);
+  color: #a9cdff;
+}
+
+.ordered-button:hover:not(:disabled) {
+  background: rgba(99, 168, 255, 0.24);
+  color: #fff;
+}
+
+.undo-button {
+  border: 1px solid #33405a;
+  background: #182133;
+  color: #a9b7d0;
+}
+
+.undo-button:hover:not(:disabled) {
+  background: #1f2b42;
+}
+
+.ordered-button:disabled,
+.undo-button:disabled {
+  opacity: 0.5;
+}
+
+/* Ordered section at the bottom of the summary */
+.summary-ordered {
+  border-top: 1px solid var(--row-border);
+}
+
+.summary-ordered h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7fe0b4;
+  background: rgba(54, 179, 126, 0.07);
+  border-bottom: 1px solid var(--row-border);
+}
+
+.summary-ordered h3 span {
+  margin-left: auto;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.summary-ordered ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.summary-ordered .summary-row {
+  opacity: 0.85;
+}
+
+.summary-ordered-note {
+  margin: 0;
+  padding: 4px 16px 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Tag on main-list rows that are on order */
+.item-name .ordered-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7fe0b4;
+}
+
 @media (max-width: 700px) {
   .summary-columns {
     grid-template-columns: minmax(0, 1fr);

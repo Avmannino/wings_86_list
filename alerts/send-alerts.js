@@ -108,8 +108,11 @@ async function currentlyMarked() {
     )
   );
 
+  // Items already marked "Ordered" don't need ordering again.
   const statusById = new Map(
-    statusSnap.docs.map((doc) => [doc.id, doc.get('status')])
+    statusSnap.docs
+      .filter((doc) => !doc.get('orderedAt'))
+      .map((doc) => [doc.id, doc.get('status')])
   );
 
   const out = [];
